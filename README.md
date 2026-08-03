@@ -188,14 +188,57 @@ centered white 32x32 square.
 
 ---
 
+## Checkpoint 3 - Sprite ROM
+
+**Status: implemented and simulated; not yet integrated into rendering (by design).**
+
+**Goal**: reusable ROM holding one 32x32 monochrome sprite bitmap (a filled
+circle), addressed only by local sprite coordinates - no screen coordinates,
+no rendering, no movement, no animation. See
+[docs/checkpoint3.md](docs/checkpoint3.md) for full design rationale and
+rejected alternatives.
+
+**Modules**: `sprite_rom` (new, reusable, standalone). `pixel_generator` and
+`basys3_top` are unmodified - nothing reads from `sprite_rom` yet.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/sprite_rom.vhd ../tb/sprite_rom_tb.vhd
+xelab sprite_rom_tb -s sprite_rom_tb_sim
+xsim sprite_rom_tb_sim -runall
+```
+
+Expected: `PASS: sprite_rom verified exhaustively over all 32x32 = 1024 addresses`,
+zero `Error:` lines. Regression: re-run all Checkpoint 0-2 testbenches
+against the current sources - all still `PASS`. Full results in
+[docs/checkpoint3.md](docs/checkpoint3.md#verification).
+
+### Vivado project integration
+
+`create_project.tcl` picks up new files under `src/`/`tb/` automatically
+(wildcard glob, no explicit file list), so no script changes were needed.
+Verified by regenerating `vivado_project/` from scratch and confirming
+`sprite_rom.vhd` is in the `sources_1` fileset with synthesis and simulation
+both enabled, and `sprite_rom_tb.vhd` is in `sim_1`.
+
+### Hardware test procedure
+
+None yet - `sprite_rom` isn't wired into `basys3_top`, so there's no new
+hardware-visible behavior this checkpoint.
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
 |---|---|---|
 | 0 | Project Setup + Full Smoke Test | hardware-verified |
 | 1 | VGA Infrastructure | implemented, sim-verified, hardware pending |
-| 2 | Sprite ROM | implemented, sim-verified, hardware pending |
-| 3 | Sprite Renderer | not started |
+| 2 | Pixel Generator (first visible square) | implemented, sim-verified, hardware pending |
+| 3 | Sprite ROM | implemented, sim-verified, not yet integrated |
 | 4 | Sprite Movement | not started |
 | 5 | Button Control | not started |
 | 6 | Multiple Sprites | not started |
