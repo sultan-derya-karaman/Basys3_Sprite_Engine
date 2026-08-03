@@ -3,10 +3,13 @@
 --
 -- This entity is the only place in the design allowed to know about
 -- physical Basys3 pins; all real logic lives in board-agnostic modules
--- under src/ and is instantiated here. BTNC doubles as both the board-wide
--- reset (via the synchronizer below) and, forwarded through
--- pixel_generator, the sprite's reset_request - harmless overlap, since a
--- full system reset already puts the sprite back at its start position.
+-- under src/ and is instantiated here.
+--
+-- BTNC is the board's single reset/restart control and reaches four things,
+-- all consistently meaning "start over": the synchronized board-wide reset
+-- (below), the sprite's reset_request, the game FSM's restart, and the score
+-- reset. The FSM's automatic restart after GAME_OVER deliberately does NOT
+-- go through rst, which is what lets the score survive it.
 --------------------------------------------------------------------------------
 
 library ieee;

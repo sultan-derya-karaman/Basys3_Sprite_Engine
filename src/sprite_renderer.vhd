@@ -1,15 +1,17 @@
 --------------------------------------------------------------------------------
 -- sprite_renderer
 --
--- Decides the final pixel color from video_on_i and however many sprites
--- report a lit (opaque) pixel here. Since Checkpoint 11: two
--- sprite_instance instantiations, OR-ed together - white where either is
--- lit, black otherwise. sprite2_* inputs default to disabled/'0' so any
--- instantiation that doesn't mention them (none currently) still elaborates
--- as a single-sprite renderer. No change to sprite_instance itself.
+-- Decides the final pixel color from video_on_i and whether any sprite
+-- reports a lit (opaque) pixel at this coordinate. Two sprite_instance
+-- instantiations, OR-ed together: white where either is lit, black
+-- otherwise.
+--
+-- The sprite2_* inputs default to disabled/'0', so this entity still
+-- elaborates as a single-sprite renderer if they are omitted.
 --
 -- Adding a third+ sprite means one more sprite_instance and one more term
--- OR-ed into pixel_lit - the same shape as this checkpoint's addition.
+-- OR-ed into pixel_lit - no change to sprite_instance or to this entity's
+-- structure.
 --------------------------------------------------------------------------------
 
 library ieee;

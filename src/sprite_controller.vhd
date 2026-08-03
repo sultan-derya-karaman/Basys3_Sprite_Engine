@@ -1,41 +1,28 @@
 --------------------------------------------------------------------------------
 -- sprite_controller
 --
--- Owns the sprite's position and enable state. Since Checkpoint 7, position
--- moves 1 pixel per move_tick in the held direction(s), driven by
+-- Owns one sprite's position, enable state, and animation frame.
+--
+-- Position moves 1 pixel per move_tick in the held direction(s), driven by
 -- input_controller (instantiated here), clamped to stay fully inside the
 -- visible screen, with simultaneous opposite directions cancelling out and
--- reset_request/rst_i snapping back to the centered start position.
+-- reset_request/rst_i snapping back to the start position.
 --
--- clk_i/rst_i/btnu_i/btnd_i/btnl_i/btnr_i/btnc_i each carry a default value
--- (originally added so pixel_generator.vhd's Checkpoint 7 instantiation,
--- which didn't mention them, kept elaborating unchanged). Since the
--- architecture update approved after Checkpoint 7, pixel_generator.vhd and
--- basys3_top.vhd now explicitly connect all of these to the real 100 MHz
--- system clock, the synchronized system reset, and the physical Basys3
--- buttons - the defaults are no longer exercised in the real hierarchy,
--- but are harmless to keep (e.g. for a testbench that doesn't need to
--- drive every port explicitly).
+-- frame_index is a free-running 1-bit counter toggled by its own animation
+-- tick, entirely independent of movement and buttons - so the sprite keeps
+-- animating even when it cannot move.
 --
--- Since Checkpoint 8: also generates frame_index, a free-running 1-bit
--- counter toggled by its own animation tick (independent of movement),
--- looping the sprite through sprite_rom's 2 animation frames automatically.
--- frame_index is a new output; pixel_generator.vhd's existing instantiation
--- doesn't mention it, so it's simply left unconnected there for now (legal
--- for an output port) - same standalone-then-integrate pattern as
--- Checkpoint 7's movement, see docs/checkpoint8.md.
+-- g_START_X/g_START_Y override the start/reset position; the default is the
+-- sentinel -1 ("auto-center"), resolved in the architecture body against
+-- g_H_VISIBLE/g_V_VISIBLE/g_SPRITE_SIZE. The calculation cannot live in the
+-- generic clause because a generic default must be globally static and may
+-- not reference another generic; the sentinel keeps auto-centering the
+-- default behavior without violating that rule.
 --
--- Since Checkpoint 11: g_START_X/g_START_Y let an instantiation override
--- the rest/reset position away from screen-center - added so sprite_manager
--- can give a second sprite instance a distinct fixed position while reusing
--- this same module unchanged in behavior otherwise. Default is the sentinel
--- -1 ("auto-center"), resolved in the architecture body against
--- g_H_VISIBLE/g_V_VISIBLE/g_SPRITE_SIZE - generic defaults must be globally
--- static and cannot reference another generic, so the center calculation
--- can't live in the generic clause itself; a sentinel resolved via a
--- function in the architecture preserves the exact same auto-center
--- behavior for any instantiation that doesn't override these (e.g.
--- sprite1's) without violating that rule.
+-- All input ports carry a default value. The real hierarchy drives every
+-- one of them, but the defaults let a testbench (or a second instance that
+-- deliberately has no buttons, as sprite_manager's fixed sprite does) omit
+-- the ones it does not care about.
 --------------------------------------------------------------------------------
 
 library ieee;
