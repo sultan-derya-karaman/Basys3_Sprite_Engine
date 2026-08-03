@@ -10,8 +10,11 @@
 -- where sprite_bit = '1', black everywhere else (background, sprite pixels
 -- where sprite_bit = '0', and everywhere when sprite_enable_i = '0').
 --
--- No movement, no animation, no multiple sprites, no transparency, no
--- scaling - sprite_controller decides where; this module only draws there.
+-- No movement, no multiple sprites, no transparency, no scaling -
+-- sprite_controller decides where and which frame; this module only draws
+-- there. frame_index_i is passed straight through to sprite_rom, unused by
+-- any logic in this module - sprite_renderer doesn't know or care that
+-- "frame" means animation; it's just another part of the sprite address.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -29,6 +32,7 @@ entity sprite_renderer is
         sprite_x_i      : in  unsigned(9 downto 0);
         sprite_y_i      : in  unsigned(9 downto 0);
         sprite_enable_i : in  std_logic;
+        frame_index_i   : in  unsigned(0 downto 0) := (others => '0');  -- defaulted: see docs/checkpoint8.md
         red_o           : out std_logic_vector(3 downto 0);
         green_o         : out std_logic_vector(3 downto 0);
         blue_o          : out std_logic_vector(3 downto 0)
@@ -62,6 +66,7 @@ begin
         port map (
             sprite_x_local => sprite_x_local,
             sprite_y_local => sprite_y_local,
+            frame_index    => frame_index_i,
             sprite_bit     => sprite_bit
         );
 

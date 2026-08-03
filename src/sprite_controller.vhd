@@ -16,6 +16,14 @@
 -- buttons - the defaults are no longer exercised in the real hierarchy,
 -- but are harmless to keep (e.g. for a testbench that doesn't need to
 -- drive every port explicitly).
+--
+-- Since Checkpoint 8: also generates frame_index, a free-running 1-bit
+-- counter toggled by its own animation tick (independent of movement),
+-- looping the sprite through sprite_rom's 2 animation frames automatically.
+-- frame_index is a new output; pixel_generator.vhd's existing instantiation
+-- doesn't mention it, so it's simply left unconnected there for now (legal
+-- for an output port) - same standalone-then-integrate pattern as
+-- Checkpoint 7's movement, see docs/checkpoint8.md.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -27,9 +35,10 @@ entity sprite_controller is
         g_H_VISIBLE           : natural  := 640;
         g_V_VISIBLE           : natural  := 480;
         g_SPRITE_SIZE         : natural  := 32;
-        g_MOVE_TICK_DIV       : positive := 1_000_000;  -- ~10 ms @ 100 MHz per pixel of movement
-        g_DEBOUNCE_TICK_DIV   : positive := 100_000;    -- forwarded to input_controller
-        g_DEBOUNCE_STABLE_CNT : positive := 3           -- forwarded to input_controller
+        g_MOVE_TICK_DIV       : positive := 1_000_000;   -- ~10 ms @ 100 MHz per pixel of movement
+        g_DEBOUNCE_TICK_DIV   : positive := 100_000;     -- forwarded to input_controller
+        g_DEBOUNCE_STABLE_CNT : positive := 3;           -- forwarded to input_controller
+        g_ANIM_TICK_DIV       : positive := 50_000_000   -- ~0.5 s @ 100 MHz per animation frame
     );
     port (
         clk_i         : in  std_logic := '0';
@@ -41,7 +50,8 @@ entity sprite_controller is
         btnc_i        : in  std_logic := '0';
         sprite_x      : out unsigned(9 downto 0);
         sprite_y      : out unsigned(9 downto 0);
-        sprite_enable : out std_logic
+        sprite_enable : out std_logic;
+        frame_index   : out unsigned(0 downto 0)
     );
 end entity sprite_controller;
 
@@ -54,9 +64,11 @@ architecture rtl of sprite_controller is
 
     signal move_up, move_down, move_left, move_right, reset_request : std_logic;
     signal move_tick : std_logic;
+    signal anim_tick : std_logic;
 
-    signal pos_x : unsigned(9 downto 0) := to_unsigned(c_START_X, 10);
-    signal pos_y : unsigned(9 downto 0) := to_unsigned(c_START_Y, 10);
+    signal pos_x        : unsigned(9 downto 0) := to_unsigned(c_START_X, 10);
+    signal pos_y        : unsigned(9 downto 0) := to_unsigned(c_START_Y, 10);
+    signal frame_index_reg : unsigned(0 downto 0) := (others => '0');
 
 begin
 
@@ -89,6 +101,30 @@ begin
             rst_i  => rst_i,
             tick_o => move_tick
         );
+
+    u_anim_tick_gen : entity work.clock_divider
+        generic map (
+            g_DIV_COUNT => g_ANIM_TICK_DIV
+        )
+        port map (
+            clk_i  => clk_i,
+            rst_i  => rst_i,
+            tick_o => anim_tick
+        );
+
+    -- Free-running: loops automatically, independent of movement/buttons.
+    -- 1-bit counter wraps 0->1->0->... naturally on overflow, exactly
+    -- matching sprite_rom's 2 animation frames.
+    process (clk_i)
+    begin
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
+                frame_index_reg <= (others => '0');
+            elsif anim_tick = '1' then
+                frame_index_reg <= frame_index_reg + 1;
+            end if;
+        end if;
+    end process;
 
     process (clk_i)
     begin
@@ -125,5 +161,6 @@ begin
     sprite_x      <= pos_x;
     sprite_y      <= pos_y;
     sprite_enable <= '1';
+    frame_index   <= frame_index_reg;
 
 end architecture rtl;

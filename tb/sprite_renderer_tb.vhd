@@ -12,11 +12,17 @@
 -- that same geometry independently (as sprite_rom_tb does), applied at the
 -- local coordinates the renderer is expected to compute.
 --
--- Two phases:
+-- Three phases:
 --   1. Exhaustive sweep over a small synthetic 40x36 screen x 2 video_on
---      states, with sprite_enable_i = '1' and the sprite placed at (4, 2).
+--      states, with sprite_enable_i = '1', frame_index_i = 0 (default, via
+--      the entity's own default value - left unconnected here on purpose,
+--      to confirm the default itself is correct), sprite at (4, 2).
 --   2. Spot check: with sprite_enable_i = '0', output must be black even at
 --      a pixel that would otherwise be a lit sprite pixel.
+--   3. Spot check: frame_index_i = 1 at a pixel that's lit in frame 0 (the
+--      radius-16 circle) but not in frame 1 (radius-12) - confirms
+--      sprite_renderer actually forwards frame_index_i to sprite_rom,
+--      rather than e.g. leaving it disconnected internally.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -45,6 +51,9 @@ architecture sim of sprite_renderer_tb is
     signal green         : std_logic_vector(3 downto 0);
     signal blue          : std_logic_vector(3 downto 0);
 
+    -- second instance, frame_index_i explicitly held at '1' - for Phase 3 only
+    signal red_f1, green_f1, blue_f1 : std_logic_vector(3 downto 0);
+
 begin
 
     dut : entity work.sprite_renderer
@@ -58,9 +67,28 @@ begin
             sprite_x_i      => sprite_x,
             sprite_y_i      => sprite_y,
             sprite_enable_i => sprite_enable,
+            -- frame_index_i intentionally left unconnected here, so phases 1-2
+            -- test the entity's own default value, not a testbench-driven one
             red_o           => red,
             green_o         => green,
             blue_o          => blue
+        );
+
+    dut_frame1 : entity work.sprite_renderer
+        generic map (
+            g_SPRITE_SIZE => c_SPRITE_SIZE
+        )
+        port map (
+            pixel_x_i       => pixel_x,
+            pixel_y_i       => pixel_y,
+            video_on_i      => video_on,
+            sprite_x_i      => sprite_x,
+            sprite_y_i      => sprite_y,
+            sprite_enable_i => sprite_enable,
+            frame_index_i   => "1",
+            red_o           => red_f1,
+            green_o         => green_f1,
+            blue_o          => blue_f1
         );
 
     stimulus : process
@@ -135,12 +163,29 @@ begin
             report "FAIL: sprite_enable_i = '0' did not force black at the sprite center"
             severity error;
 
+        -- Phase 3: frame_index_i = 1 - local (2, 15) is lit in frame 0
+        -- (radius 16: dist=730 <= 1024) but not in frame 1 (radius 12:
+        -- 730 > 576). Both DUT instances see the same pixel_x/pixel_y and
+        -- sprite_x/sprite_y/sprite_enable; only frame_index_i differs.
+        sprite_enable <= '1';
+        video_on      <= '1';
+        pixel_x       <= to_unsigned(c_SPRITE_LEFT + 2, pixel_x'length);
+        pixel_y       <= to_unsigned(c_SPRITE_TOP + 15, pixel_y'length);
+        wait for 1 ns;
+
+        assert (red = "1111" and green = "1111" and blue = "1111")
+            report "FAIL: expected white on the default (frame 0) instance at local (2,15)"
+            severity error;
+        assert (red_f1 = "0000" and green_f1 = "0000" and blue_f1 = "0000")
+            report "FAIL: expected black on the frame_index_i=1 instance at local (2,15) - frame_index_i not reaching sprite_rom?"
+            severity error;
+
         report "PASS: sprite_renderer verified exhaustively over " &
                integer'image(c_H_VISIBLE) & "x" & integer'image(c_V_VISIBLE) &
                " screen x 2 video_on states (sprite at x=[" &
                integer'image(c_SPRITE_LEFT) & "," & integer'image(c_SPRITE_LEFT + c_SPRITE_SIZE - 1) &
                "] y=[" & integer'image(c_SPRITE_TOP) & "," & integer'image(c_SPRITE_TOP + c_SPRITE_SIZE - 1) &
-               "]) plus sprite_enable_i gating"
+               "]) plus sprite_enable_i gating and frame_index_i pass-through"
             severity note;
 
         wait;

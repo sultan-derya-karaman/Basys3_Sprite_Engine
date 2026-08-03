@@ -30,6 +30,14 @@
 -- Small synthetic screen (g_H_VISIBLE=10, g_V_VISIBLE=8, g_SPRITE_SIZE=4)
 -- gives start position (3, 2) and bounds x in [0,6], y in [0,4] - close
 -- enough that boundary clamping is reached in just a few move_ticks.
+--
+-- frame_index (Checkpoint 8) has the same single cross-process-hop
+-- behavior as move_tick: g_ANIM_TICK_DIV=7 (distinct from the move/debounce
+-- divisors above) was empirically probed to transition first at cycle
+-- (g_ANIM_TICK_DIV + 1) = 8 (80 ns) after reset release, then every
+-- g_ANIM_TICK_DIV cycles (70 ns) after that - one hop, not two, since
+-- frame_index_reg's process reads anim_tick directly with no intervening
+-- debounce step (unlike move_tick's path through input_controller).
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -45,6 +53,7 @@ architecture sim of sprite_controller_tb is
     constant c_DEBOUNCE_DIV : positive := 4;
     constant c_STABLE_CNT   : positive := 3;
     constant c_MOVE_DIV     : positive := 6;
+    constant c_ANIM_DIV     : positive := 7;
 
     constant c_H_VISIBLE   : natural := 10;
     constant c_V_VISIBLE   : natural := 8;
@@ -59,12 +68,17 @@ architecture sim of sprite_controller_tb is
     constant c_FIRST_MOVE_WAIT  : time := 190 ns;                      -- empirically verified, see header comment
     constant c_EPS              : time := 1 ns;                        -- clear of the exact edge
 
+    -- animation timing, empirically verified (see header comment)
+    constant c_ANIM_TICK_PERIOD : time := c_ANIM_DIV * c_CLK_PERIOD;      -- 70 ns
+    constant c_FIRST_ANIM_WAIT  : time := (c_ANIM_DIV + 1) * c_CLK_PERIOD; -- 80 ns
+
     signal clk    : std_logic := '0';
     signal rst    : std_logic := '1';
     signal btnu, btnd, btnl, btnr, btnc : std_logic := '0';
     signal sprite_x      : unsigned(9 downto 0);
     signal sprite_y      : unsigned(9 downto 0);
     signal sprite_enable : std_logic;
+    signal frame_index   : unsigned(0 downto 0);
     signal sim_done : boolean := false;
 
 begin
@@ -78,7 +92,8 @@ begin
             g_SPRITE_SIZE         => c_SPRITE_SIZE,
             g_MOVE_TICK_DIV       => c_MOVE_DIV,
             g_DEBOUNCE_TICK_DIV   => c_DEBOUNCE_DIV,
-            g_DEBOUNCE_STABLE_CNT => c_STABLE_CNT
+            g_DEBOUNCE_STABLE_CNT => c_STABLE_CNT,
+            g_ANIM_TICK_DIV       => c_ANIM_DIV
         )
         port map (
             clk_i         => clk,
@@ -90,7 +105,8 @@ begin
             btnc_i        => btnc,
             sprite_x      => sprite_x,
             sprite_y      => sprite_y,
-            sprite_enable => sprite_enable
+            sprite_enable => sprite_enable,
+            frame_index   => frame_index
         );
 
     watchdog : process
@@ -118,6 +134,14 @@ begin
             wait until rising_edge(clk);
             rst <= '0';
         end procedure fresh_reset;
+
+        procedure check_frame (f : natural; msg : string) is
+        begin
+            assert frame_index = to_unsigned(f, frame_index'length)
+                report "FAIL: frame_index expected " & integer'image(f) &
+                       " got " & integer'image(to_integer(frame_index)) & " (" & msg & ")"
+                severity error;
+        end procedure check_frame;
 
         procedure check_pos (x, y : natural; msg : string) is
         begin
@@ -223,7 +247,38 @@ begin
         wait for c_MOVE_TICK_PERIOD * 3;
         check_pos(c_START_X, c_START_Y, "reset_request still holds position (later)");
 
-        report "PASS: sprite_controller verified - initial position, 1px/tick movement in all 4 directions, boundary clamping, opposite-direction cancellation, diagonal movement, and reset_request override"
+        -- Phase 9: frame_index loops automatically at its own fixed rate,
+        -- independent of movement - BTNR held throughout so movement keeps
+        -- running on its own schedule at the same time, confirming neither
+        -- system disturbs the other.
+        release_all_buttons;
+        btnr <= '1';
+        fresh_reset;
+        wait for c_EPS;
+        check_frame(0, "animation, initial frame");
+        check_pos(c_START_X, c_START_Y, "animation phase, initial position");
+
+        wait for c_FIRST_ANIM_WAIT;  -- 1 ns (already elapsed) + 80 ns = 81 ns after E0
+        check_frame(1, "animation, first toggle");
+        check_pos(c_START_X, c_START_Y, "animation phase, still before first move (81 ns < 190 ns)");
+
+        wait for c_ANIM_TICK_PERIOD;  -- 151 ns
+        check_frame(0, "animation, second toggle (wraps back to 0)");
+        check_pos(c_START_X, c_START_Y, "animation phase, still before first move (151 ns < 190 ns)");
+
+        wait for c_FIRST_MOVE_WAIT - c_FIRST_ANIM_WAIT - c_ANIM_TICK_PERIOD;  -- 151 ns elapsed so far + 40 ns = 191 ns after E0
+        check_frame(0, "animation, unchanged since 151 ns (next toggle at 221 ns)");
+        check_pos(c_START_X + 1, c_START_Y, "animation phase, first move has now occurred");
+
+        wait for 30 ns;  -- land at 221 ns
+        check_frame(1, "animation, third toggle");
+        check_pos(c_START_X + 1, c_START_Y, "animation phase, second move not due until 250 ns");
+
+        wait for 30 ns;  -- land at 251 ns
+        check_frame(1, "animation, unchanged since 220 ns (next toggle at 290 ns)");
+        check_pos(c_START_X + 2, c_START_Y, "animation phase, second move has now occurred");
+
+        report "PASS: sprite_controller verified - initial position, 1px/tick movement in all 4 directions, boundary clamping, opposite-direction cancellation, diagonal movement, reset_request override, and independent looping animation"
             severity note;
 
         sim_done <= true;

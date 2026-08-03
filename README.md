@@ -427,17 +427,48 @@ center and holds it there even if another button is held at the same time.
 
 ---
 
+## Checkpoint 8 - Sprite Animation
+
+**Status: implemented and simulated; not yet wired to `pixel_generator` (no hardware-visible change).**
+
+**Goal**: loop the sprite through 2 animation frames automatically, at a
+fixed rate, independent of movement. See
+[docs/checkpoint8.md](docs/checkpoint8.md) for full detail.
+
+**Modules**: `sprite_rom` (extended to 2 frames, `frame_index` input),
+`sprite_renderer` (new `frame_index_i` pass-through), `sprite_controller`
+(new `frame_index` output, own `clock_divider` for animation pacing).
+`pixel_generator` and `basys3_top` unmodified - same standalone-then-wire
+pattern as Checkpoint 7.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/sprite_rom.vhd ../tb/sprite_rom_tb.vhd
+xelab sprite_rom_tb -s sprite_rom_tb_sim
+xsim sprite_rom_tb_sim -runall
+```
+
+Expected: `PASS: sprite_rom verified exhaustively over both frames x all 32x32 = 2048 addresses`.
+Regression: all 9 testbenches `PASS`. Full results in
+[docs/checkpoint8.md](docs/checkpoint8.md#verification).
+
+### Vivado project integration
+
+No new files; all three modified files confirmed in `sources_1` with
+synthesis and simulation enabled after regenerating `vivado_project/` from
+`create_project.tcl` alone.
+
+### Hardware test procedure
+
+None yet - `frame_index` isn't wired to `sprite_renderer` in
+`pixel_generator.vhd`.
+
+---
+
 ## Roadmap
 
-| # | Checkpoint | Status |
-|---|---|---|
-| 0 | Project Setup + Full Smoke Test | hardware-verified |
-| 1 | VGA Infrastructure | implemented, sim-verified, hardware pending |
-| 2 | Pixel Generator (first visible square) | implemented, sim-verified, hardware pending |
-| 3 | Sprite ROM | implemented, sim-verified, not yet integrated |
-| 4 | Sprite Renderer | implemented, sim-verified, hardware pending |
-| 5 | Sprite Controller | implemented, sim-verified, hardware pending |
-| 6 | Input Controller | implemented, sim-verified, not yet integrated |
-| 7 | Sprite Movement | implemented, sim-verified, wired to hardware, hardware test pending |
-| 8 | Collision Detection | not started |
-| 9 | Mini Game Framework | not started |
+See [docs/roadmap.md](docs/roadmap.md) for the canonical, up-to-date
+checkpoint status table.
