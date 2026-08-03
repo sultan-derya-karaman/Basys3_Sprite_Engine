@@ -23,6 +23,12 @@
 --      radius-16 circle) but not in frame 1 (radius-12) - confirms
 --      sprite_renderer actually forwards frame_index_i to sprite_rom,
 --      rather than e.g. leaving it disconnected internally.
+--   4. Spot check (Checkpoint 11): with sprite 1 disabled, sprite 2 enabled
+--      at sprite 1's old position - confirms sprite 2's own rendering path
+--      (a second sprite_instance) works independently, and the OR
+--      combining logic passes it through. Then both enabled simultaneously
+--      at the same overlapping position - confirms OR doesn't break when
+--      both are lit at once.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -47,6 +53,9 @@ architecture sim of sprite_renderer_tb is
     signal sprite_x      : unsigned(9 downto 0) := to_unsigned(c_SPRITE_LEFT, 10);
     signal sprite_y      : unsigned(9 downto 0) := to_unsigned(c_SPRITE_TOP, 10);
     signal sprite_enable : std_logic := '1';
+    signal sprite2_x      : unsigned(9 downto 0) := (others => '0');
+    signal sprite2_y      : unsigned(9 downto 0) := (others => '0');
+    signal sprite2_enable : std_logic := '0';
     signal red           : std_logic_vector(3 downto 0);
     signal green         : std_logic_vector(3 downto 0);
     signal blue          : std_logic_vector(3 downto 0);
@@ -69,6 +78,9 @@ begin
             sprite_enable_i => sprite_enable,
             -- frame_index_i intentionally left unconnected here, so phases 1-2
             -- test the entity's own default value, not a testbench-driven one
+            sprite2_x_i      => sprite2_x,
+            sprite2_y_i      => sprite2_y,
+            sprite2_enable_i => sprite2_enable,
             red_o           => red,
             green_o         => green,
             blue_o          => blue
@@ -180,12 +192,34 @@ begin
             report "FAIL: expected black on the frame_index_i=1 instance at local (2,15) - frame_index_i not reaching sprite_rom?"
             severity error;
 
+        -- Phase 4: sprite 2 rendering path, independent of sprite 1, and OR combining
+        pixel_x       <= to_unsigned(c_SPRITE_LEFT + c_SPRITE_SIZE / 2, pixel_x'length);
+        pixel_y       <= to_unsigned(c_SPRITE_TOP + c_SPRITE_SIZE / 2, pixel_y'length);
+        video_on      <= '1';
+
+        sprite_enable  <= '0';  -- sprite 1 off
+        sprite2_enable <= '1';  -- sprite 2 on, at sprite 1's old position
+        sprite2_x      <= to_unsigned(c_SPRITE_LEFT, sprite2_x'length);
+        sprite2_y      <= to_unsigned(c_SPRITE_TOP, sprite2_y'length);
+        wait for 1 ns;
+
+        assert (red = "1111" and green = "1111" and blue = "1111")
+            report "FAIL: sprite 2 alone did not render white at its center - sprite 2 rendering path broken"
+            severity error;
+
+        sprite_enable <= '1';  -- both on, same overlapping position
+        wait for 1 ns;
+
+        assert (red = "1111" and green = "1111" and blue = "1111")
+            report "FAIL: both sprites lit simultaneously did not render white - OR combining broken"
+            severity error;
+
         report "PASS: sprite_renderer verified exhaustively over " &
                integer'image(c_H_VISIBLE) & "x" & integer'image(c_V_VISIBLE) &
                " screen x 2 video_on states (sprite at x=[" &
                integer'image(c_SPRITE_LEFT) & "," & integer'image(c_SPRITE_LEFT + c_SPRITE_SIZE - 1) &
                "] y=[" & integer'image(c_SPRITE_TOP) & "," & integer'image(c_SPRITE_TOP + c_SPRITE_SIZE - 1) &
-               "]) plus sprite_enable_i gating and frame_index_i pass-through"
+               "]) plus sprite_enable_i gating, frame_index_i pass-through, and sprite 2 rendering/OR-combining"
             severity note;
 
         wait;

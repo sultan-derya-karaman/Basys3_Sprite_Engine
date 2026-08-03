@@ -60,6 +60,10 @@ architecture rtl of pixel_generator is
     signal sprite_y      : unsigned(9 downto 0);
     signal sprite_enable : std_logic;
     signal frame_index   : unsigned(0 downto 0);
+    signal sprite2_x           : unsigned(9 downto 0);
+    signal sprite2_y           : unsigned(9 downto 0);
+    signal sprite2_enable      : std_logic;
+    signal sprite2_frame_index : unsigned(0 downto 0);
 
 begin
 
@@ -80,7 +84,11 @@ begin
             sprite_x      => sprite_x,
             sprite_y      => sprite_y,
             sprite_enable => sprite_enable,
-            frame_index   => frame_index
+            frame_index   => frame_index,
+            sprite2_x           => sprite2_x,
+            sprite2_y           => sprite2_y,
+            sprite2_enable      => sprite2_enable,
+            sprite2_frame_index => sprite2_frame_index
         );
 
     u_sprite_renderer : entity work.sprite_renderer
@@ -95,6 +103,10 @@ begin
             sprite_y_i      => sprite_y,
             sprite_enable_i => sprite_enable,
             frame_index_i   => frame_index,
+            sprite2_x_i           => sprite2_x,
+            sprite2_y_i           => sprite2_y,
+            sprite2_enable_i      => sprite2_enable,
+            sprite2_frame_index_i => sprite2_frame_index,
             red_o           => red_o,
             green_o         => green_o,
             blue_o          => blue_o

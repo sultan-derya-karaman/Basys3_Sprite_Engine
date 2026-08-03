@@ -24,6 +24,18 @@
 -- doesn't mention it, so it's simply left unconnected there for now (legal
 -- for an output port) - same standalone-then-integrate pattern as
 -- Checkpoint 7's movement, see docs/checkpoint8.md.
+--
+-- Since Checkpoint 11: g_START_X/g_START_Y let an instantiation override
+-- the rest/reset position away from screen-center - added so sprite_manager
+-- can give a second sprite instance a distinct fixed position while reusing
+-- this same module unchanged in behavior otherwise. Default is the sentinel
+-- -1 ("auto-center"), resolved in the architecture body against
+-- g_H_VISIBLE/g_V_VISIBLE/g_SPRITE_SIZE - generic defaults must be globally
+-- static and cannot reference another generic, so the center calculation
+-- can't live in the generic clause itself; a sentinel resolved via a
+-- function in the architecture preserves the exact same auto-center
+-- behavior for any instantiation that doesn't override these (e.g.
+-- sprite1's) without violating that rule.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -35,6 +47,8 @@ entity sprite_controller is
         g_H_VISIBLE           : natural  := 640;
         g_V_VISIBLE           : natural  := 480;
         g_SPRITE_SIZE         : natural  := 32;
+        g_START_X             : integer  := -1;  -- -1 = auto-center; >=0 overrides to a fixed absolute position
+        g_START_Y             : integer  := -1;
         g_MOVE_TICK_DIV       : positive := 1_000_000;   -- ~10 ms @ 100 MHz per pixel of movement
         g_DEBOUNCE_TICK_DIV   : positive := 100_000;     -- forwarded to input_controller
         g_DEBOUNCE_STABLE_CNT : positive := 3;           -- forwarded to input_controller
@@ -57,8 +71,21 @@ end entity sprite_controller;
 
 architecture rtl of sprite_controller is
 
-    constant c_START_X : natural := (g_H_VISIBLE - g_SPRITE_SIZE) / 2;
-    constant c_START_Y : natural := (g_V_VISIBLE - g_SPRITE_SIZE) / 2;
+    -- Resolves the sentinel: -1 auto-centers within (span, size); >=0 is an
+    -- explicit absolute override. A plain function on generics/locals, not a
+    -- generic default expression, so it stays fully synthesizable.
+    function resolve_start (explicit : integer; span : natural; size : natural) return natural is
+    begin
+        if explicit >= 0 then
+            return explicit;
+        else
+            return (span - size) / 2;
+        end if;
+    end function resolve_start;
+
+    constant c_START_X : natural := resolve_start(g_START_X, g_H_VISIBLE, g_SPRITE_SIZE);
+    constant c_START_Y : natural := resolve_start(g_START_Y, g_V_VISIBLE, g_SPRITE_SIZE);
+
     constant c_MAX_X   : natural := g_H_VISIBLE - g_SPRITE_SIZE;  -- rightmost legal sprite_x
     constant c_MAX_Y   : natural := g_V_VISIBLE - g_SPRITE_SIZE;  -- bottommost legal sprite_y
 

@@ -12,6 +12,11 @@
 -- g_MOVE_TICK_DIV=6 -> first move at 190 ns; g_ANIM_TICK_DIV=7 -> first
 -- frame toggle at 80 ns. Since sprite_manager adds no registers or logic
 -- on this path, identical timing applies unchanged.
+--
+-- Since Checkpoint 11: also confirms sprite 2 is forwarded correctly -
+-- fixed at g_SPRITE2_START_X/Y (overridden here to small test values),
+-- enabled, and never moved by BTNR (which is held throughout, to confirm
+-- it only affects sprite 1).
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -34,6 +39,8 @@ architecture sim of sprite_manager_tb is
     constant c_SPRITE_SIZE : natural := 4;
     constant c_START_X     : natural := (c_H_VISIBLE - c_SPRITE_SIZE) / 2;  -- 3
     constant c_START_Y     : natural := (c_V_VISIBLE - c_SPRITE_SIZE) / 2;  -- 2
+    constant c_SPRITE2_X   : natural := 7;
+    constant c_SPRITE2_Y   : natural := 5;
 
     constant c_FIRST_MOVE_WAIT : time := 190 ns;  -- empirically verified in sprite_controller_tb
     constant c_FIRST_ANIM_WAIT : time := 80 ns;   -- empirically verified in sprite_controller_tb
@@ -46,6 +53,10 @@ architecture sim of sprite_manager_tb is
     signal sprite_y      : unsigned(9 downto 0);
     signal sprite_enable : std_logic;
     signal frame_index   : unsigned(0 downto 0);
+    signal sprite2_x            : unsigned(9 downto 0);
+    signal sprite2_y             : unsigned(9 downto 0);
+    signal sprite2_enable        : std_logic;
+    signal sprite2_frame_index   : unsigned(0 downto 0);
     signal sim_done : boolean := false;
 
 begin
@@ -60,7 +71,9 @@ begin
             g_MOVE_TICK_DIV       => c_MOVE_DIV,
             g_DEBOUNCE_TICK_DIV   => c_DEBOUNCE_DIV,
             g_DEBOUNCE_STABLE_CNT => c_STABLE_CNT,
-            g_ANIM_TICK_DIV       => c_ANIM_DIV
+            g_ANIM_TICK_DIV       => c_ANIM_DIV,
+            g_SPRITE2_START_X     => c_SPRITE2_X,
+            g_SPRITE2_START_Y     => c_SPRITE2_Y
         )
         port map (
             clk_i         => clk,
@@ -73,7 +86,11 @@ begin
             sprite_x      => sprite_x,
             sprite_y      => sprite_y,
             sprite_enable => sprite_enable,
-            frame_index   => frame_index
+            frame_index   => frame_index,
+            sprite2_x           => sprite2_x,
+            sprite2_y           => sprite2_y,
+            sprite2_enable      => sprite2_enable,
+            sprite2_frame_index => sprite2_frame_index
         );
 
     watchdog : process
@@ -104,6 +121,13 @@ begin
         assert frame_index = to_unsigned(0, frame_index'length)
             report "FAIL: frame_index not forwarded correctly at reset" severity error;
 
+        assert sprite2_x = to_unsigned(c_SPRITE2_X, sprite2_x'length)
+            report "FAIL: sprite2_x not fixed at g_SPRITE2_START_X" severity error;
+        assert sprite2_y = to_unsigned(c_SPRITE2_Y, sprite2_y'length)
+            report "FAIL: sprite2_y not fixed at g_SPRITE2_START_Y" severity error;
+        assert sprite2_enable = '1'
+            report "FAIL: sprite2_enable expected '1'" severity error;
+
         -- animation forwarded: frame_index toggles on its own schedule (80 ns < 190 ns, checked first)
         wait for c_FIRST_ANIM_WAIT;
         assert frame_index = to_unsigned(1, frame_index'length)
@@ -114,7 +138,13 @@ begin
         assert sprite_x = to_unsigned(c_START_X + 1, sprite_x'length)
             report "FAIL: movement not forwarded correctly through sprite_manager" severity error;
 
-        report "PASS: sprite_manager verified - forwards sprite_controller's position, enable, and frame_index correctly through the pass-through wrapper"
+        -- sprite 2 unaffected by BTNR - still fixed, even after sprite 1 moved
+        assert sprite2_x = to_unsigned(c_SPRITE2_X, sprite2_x'length)
+            report "FAIL: sprite2_x moved - BTNR should only affect sprite 1" severity error;
+        assert sprite2_y = to_unsigned(c_SPRITE2_Y, sprite2_y'length)
+            report "FAIL: sprite2_y moved - BTNR should only affect sprite 1" severity error;
+
+        report "PASS: sprite_manager verified - forwards sprite 1's position/enable/frame_index, and sprite 2's fixed position/enable, correctly through the wrapper"
             severity note;
 
         sim_done <= true;

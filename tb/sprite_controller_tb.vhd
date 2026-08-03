@@ -81,6 +81,12 @@ architecture sim of sprite_controller_tb is
     signal frame_index   : unsigned(0 downto 0);
     signal sim_done : boolean := false;
 
+    -- second instance (Checkpoint 11): g_START_X/g_START_Y override, no buttons
+    -- connected (default '0') - confirms the fixed-position generic works and
+    -- shares the same clk/rst as the main dut without interfering with it.
+    signal sprite_x_fixed : unsigned(9 downto 0);
+    signal sprite_y_fixed : unsigned(9 downto 0);
+
 begin
 
     clk <= not clk after c_CLK_PERIOD / 2 when not sim_done else '0';
@@ -107,6 +113,26 @@ begin
             sprite_y      => sprite_y,
             sprite_enable => sprite_enable,
             frame_index   => frame_index
+        );
+
+    dut_fixed : entity work.sprite_controller
+        generic map (
+            g_H_VISIBLE           => c_H_VISIBLE,
+            g_V_VISIBLE           => c_V_VISIBLE,
+            g_SPRITE_SIZE         => c_SPRITE_SIZE,
+            g_START_X             => 0,
+            g_START_Y             => 0,
+            g_MOVE_TICK_DIV       => c_MOVE_DIV,
+            g_DEBOUNCE_TICK_DIV   => c_DEBOUNCE_DIV,
+            g_DEBOUNCE_STABLE_CNT => c_STABLE_CNT,
+            g_ANIM_TICK_DIV       => c_ANIM_DIV
+        )
+        port map (
+            clk_i    => clk,
+            rst_i    => rst,
+            -- buttons intentionally left unconnected (default '0')
+            sprite_x => sprite_x_fixed,
+            sprite_y => sprite_y_fixed
         );
 
     watchdog : process
@@ -162,6 +188,11 @@ begin
         check_pos(c_START_X, c_START_Y, "initial position after reset");
         assert sprite_enable = '1'
             report "FAIL: sprite_enable expected '1'" severity error;
+
+        assert sprite_x_fixed = to_unsigned(0, sprite_x_fixed'length)
+            report "FAIL: g_START_X override not applied (dut_fixed)" severity error;
+        assert sprite_y_fixed = to_unsigned(0, sprite_y_fixed'length)
+            report "FAIL: g_START_Y override not applied (dut_fixed)" severity error;
 
         -- Phase 1: hold right -> 3 moves reaches c_MAX_X (6), 4th attempt clamps
         release_all_buttons;
@@ -278,7 +309,7 @@ begin
         check_frame(1, "animation, unchanged since 220 ns (next toggle at 290 ns)");
         check_pos(c_START_X + 2, c_START_Y, "animation phase, second move has now occurred");
 
-        report "PASS: sprite_controller verified - initial position, 1px/tick movement in all 4 directions, boundary clamping, opposite-direction cancellation, diagonal movement, reset_request override, and independent looping animation"
+        report "PASS: sprite_controller verified - initial position, 1px/tick movement in all 4 directions, boundary clamping, opposite-direction cancellation, diagonal movement, reset_request override, independent looping animation, and g_START_X/g_START_Y position override"
             severity note;
 
         sim_done <= true;
