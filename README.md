@@ -322,6 +322,50 @@ Same flow as Checkpoints 0-2. **Expected result**: identical to Checkpoint 4
 
 ---
 
+## Checkpoint 6 - Input Controller
+
+**Status: implemented and simulated; not wired into hardware yet (no hardware-visible change).**
+
+**Goal**: a reusable module reading the five Basys3 buttons and producing
+debounced, semantic outputs (`move_up`, `move_down`, `move_left`,
+`move_right`, `reset_request`). Standalone - no sprite movement, no
+`basys3_top` changes. See [docs/checkpoint6.md](docs/checkpoint6.md) for
+full design rationale, rejected alternatives, and a real wiring bug caught
+and fixed during verification.
+
+**Modules**: `input_controller` (new, reuses `clock_divider` for its
+debounce tick). `sprite_controller`, `sprite_renderer`, and `basys3_top` are
+all unmodified.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/clock_divider.vhd ../src/input_controller.vhd ../tb/input_controller_tb.vhd
+xelab input_controller_tb -s input_controller_tb_sim
+xsim input_controller_tb_sim -runall
+```
+
+Expected: `PASS: input_controller verified - reset, correct button-to-output mapping, and real debounce delay`,
+zero `Error:` lines. Regression: re-run all Checkpoint 0-5 testbenches
+against the current sources - all still `PASS`. Full results in
+[docs/checkpoint6.md](docs/checkpoint6.md#verification).
+
+### Vivado project integration
+
+`create_project.tcl` picks up new files automatically (wildcard glob, no
+script changes needed). Verified by regenerating `vivado_project/` from
+scratch: `input_controller.vhd` is in `sources_1` with synthesis and
+simulation both enabled, `input_controller_tb.vhd` is in `sim_1`.
+
+### Hardware test procedure
+
+None - `input_controller` isn't wired into `basys3_top`, so there's no new
+hardware-visible behavior this checkpoint.
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
@@ -332,7 +376,7 @@ Same flow as Checkpoints 0-2. **Expected result**: identical to Checkpoint 4
 | 3 | Sprite ROM | implemented, sim-verified, not yet integrated |
 | 4 | Sprite Renderer | implemented, sim-verified, hardware pending |
 | 5 | Sprite Controller | implemented, sim-verified, hardware pending |
-| 6 | Multiple Sprites | not started |
+| 6 | Input Controller | implemented, sim-verified, not yet integrated |
 | 7 | Animation System | not started |
 | 8 | Collision Detection | not started |
 | 9 | Mini Game Framework | not started |
