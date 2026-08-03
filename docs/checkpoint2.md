@@ -1,5 +1,10 @@
 # Checkpoint 2 - Sprite ROM (first visible object: pixel_generator)
 
+> _Historical record: this documents the project as of this checkpoint. Statuses
+> such as "not yet wired" or "not yet tested on hardware" were true at the time
+> and were resolved in later checkpoints. For the final state see
+> [roadmap.md](roadmap.md) and [project_summary.md](project_summary.md)._
+
 ## Goal
 
 Draw the first visible thing: a black screen with one centered 32x32 white
@@ -83,4 +88,4 @@ All run clean, zero assertion failures, via `xvhdl` -> `xelab` -> `xsim`.
 
 Same flow as Checkpoints 0-1. **Expected result**: a black screen with one
 centered white 32x32 square. See
-[README](../README.md#checkpoint-2---sprite-rom-pixel-generator) for full steps.
+[README](../README.md#building-and-running-on-hardware) for full steps.

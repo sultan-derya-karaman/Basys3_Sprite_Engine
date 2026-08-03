@@ -1,5 +1,10 @@
 # Checkpoint 1 - VGA Infrastructure
 
+> _Historical record: this documents the project as of this checkpoint. Statuses
+> such as "not yet wired" or "not yet tested on hardware" were true at the time
+> and were resolved in later checkpoints. For the final state see
+> [roadmap.md](roadmap.md) and [project_summary.md](project_summary.md)._
+
 ## Goal
 
 Reusable VGA timing core: `hsync`/`vsync` + pixel coordinates + `video_on`, no
@@ -55,5 +60,5 @@ All run clean, zero assertion failures, via `xvhdl` -> `xelab` -> `xsim`.
 
 No color output yet, so the expected result is a black screen with the
 monitor reporting a valid, locked 640x480@60Hz signal (no "no signal" /
-"out of range" message). See [README](../README.md#checkpoint-1---vga-infrastructure)
+"out of range" message). See [README](../README.md#building-and-running-on-hardware)
 for full steps.

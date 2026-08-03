@@ -1,5 +1,10 @@
 # Checkpoint 4 - Sprite Renderer
 
+> _Historical record: this documents the project as of this checkpoint. Statuses
+> such as "not yet wired" or "not yet tested on hardware" were true at the time
+> and were resolved in later checkpoints. For the final state see
+> [roadmap.md](roadmap.md) and [project_summary.md](project_summary.md)._
+
 ## Objective
 
 Replace `pixel_generator`'s hardcoded geometric square with a real renderer
@@ -108,5 +113,5 @@ No manual "Add Sources" step required.
 
 Not yet tested on hardware. Expected result once programmed: black screen
 with one centered white 32x32 filled circle (replacing Checkpoint 2's
-square) - see [README](../README.md#checkpoint-4---sprite-renderer) for the
+square) - see [README](../README.md#building-and-running-on-hardware) for the
 hardware test procedure.

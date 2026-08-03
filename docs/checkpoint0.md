@@ -1,5 +1,10 @@
 # Checkpoint 0 - Project Setup + Full Smoke Test
 
+> _Historical record: this documents the project as of this checkpoint. Statuses
+> such as "not yet wired" or "not yet tested on hardware" were true at the time
+> and were resolved in later checkpoints. For the final state see
+> [roadmap.md](roadmap.md) and [project_summary.md](project_summary.md)._
+
 ## Goal
 
 Verify the complete FPGA development workflow, end to end, on the smallest
@@ -85,7 +90,7 @@ Both run clean with zero assertion failures via `xvhdl` -> `xelab` -> `xsim` (Vi
 
 ## Hardware test procedure
 
-See the main [README](../README.md#checkpoint-0---project-setup--full-smoke-test) for full
+See the main [README](../README.md#building-and-running-on-hardware) for full
 step-by-step Vivado GUI and programming instructions. Expected result: LED0 on
 the Basys3 blinks at approximately 1 Hz. Pressing and holding BTNC forces LED0 off.
 

@@ -1,5 +1,10 @@
 # Checkpoint 3 - Sprite ROM
 
+> _Historical record: this documents the project as of this checkpoint. Statuses
+> such as "not yet wired" or "not yet tested on hardware" were true at the time
+> and were resolved in later checkpoints. For the final state see
+> [roadmap.md](roadmap.md) and [project_summary.md](project_summary.md)._
+
 ## Objective
 
 A reusable, standalone ROM holding one 32x32 monochrome sprite bitmap,
