@@ -22,7 +22,10 @@ entity basys3_top is
         BTNC          : in  std_logic;   -- reset button, active-high
         led_heartbeat : out std_logic;   -- LED0
         Hsync         : out std_logic;
-        Vsync         : out std_logic
+        Vsync         : out std_logic;
+        vgaRed        : out std_logic_vector(3 downto 0);
+        vgaGreen      : out std_logic_vector(3 downto 0);
+        vgaBlue       : out std_logic_vector(3 downto 0)
     );
 end entity basys3_top;
 
@@ -39,7 +42,6 @@ architecture structural of basys3_top is
     signal rst_pixel_sync : std_logic_vector(1 downto 0) := (others => '0');
     signal rst_pixel      : std_logic;
 
-    -- Not consumed yet - pixel generation starts at Checkpoint 3 (Sprite Renderer)
     signal video_on : std_logic;
     signal pixel_x  : unsigned(9 downto 0);
     signal pixel_y  : unsigned(9 downto 0);
@@ -107,6 +109,16 @@ begin
             video_on_o => video_on,
             pixel_x_o  => pixel_x,
             pixel_y_o  => pixel_y
+        );
+
+    u_pixel_generator : entity work.pixel_generator
+        port map (
+            pixel_x_i  => pixel_x,
+            pixel_y_i  => pixel_y,
+            video_on_i => video_on,
+            red_o      => vgaRed,
+            green_o    => vgaGreen,
+            blue_o     => vgaBlue
         );
 
 end architecture structural;

@@ -153,13 +153,48 @@ Range". That confirms `hsync`/`vsync` timing is correct.
 
 ---
 
+## Checkpoint 2 - Sprite ROM (pixel_generator)
+
+**Status: implemented and simulated; hardware pending.**
+
+**Goal**: first visible object - black background, one centered 32x32 white
+square, decided only from `pixel_x`/`pixel_y`/`video_on`. No ROM, no
+sprites, no animation, no buttons. See [docs/checkpoint2.md](docs/checkpoint2.md)
+for full design rationale and rejected alternatives.
+
+**Modules**: `pixel_generator` (new, reusable); `basys3_top` modified to
+instantiate it and drive `vgaRed`/`vgaGreen`/`vgaBlue`.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/pixel_generator.vhd ../tb/pixel_generator_tb.vhd
+xelab pixel_generator_tb -s pixel_generator_tb_sim
+xsim pixel_generator_tb_sim -runall
+```
+
+Expected: `PASS: pixel_generator verified exhaustively over 8x6 screen x 2 video_on states ...`,
+zero `Error:` lines. Regression: re-run the Checkpoint 0/1 testbenches
+(`clock_divider_tb`, `pixel_clock_tb`, `vga_timing_tb`, `basys3_top_tb`)
+against the current sources - all still `PASS`. Full results in
+[docs/checkpoint2.md](docs/checkpoint2.md#simulation-results).
+
+### Hardware test procedure
+
+Same flow as Checkpoints 0-1. **Expected result**: black screen with one
+centered white 32x32 square.
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
 |---|---|---|
 | 0 | Project Setup + Full Smoke Test | hardware-verified |
 | 1 | VGA Infrastructure | implemented, sim-verified, hardware pending |
-| 2 | Sprite ROM | not started |
+| 2 | Sprite ROM | implemented, sim-verified, hardware pending |
 | 3 | Sprite Renderer | not started |
 | 4 | Sprite Movement | not started |
 | 5 | Button Control | not started |
