@@ -1,0 +1,128 @@
+# Basys3_Sprite_Engine
+
+A reusable, modular 2D sprite/graphics engine for the Digilent Basys3
+(Artix-7 XC7A35T), built in VHDL with Vivado 2023.1. Intended as a base for
+future projects: Pong, Snake, Space Invaders, dashboards, menus, simple games.
+
+Built checkpoint by checkpoint; each checkpoint is simulated before it is
+tested on hardware.
+
+## Directory structure
+
+```
+Basys3_Sprite_Engine/
+├── README.md              this file
+├── create_project.tcl     regenerates the Vivado project from source (disposable project dir)
+├── .gitignore
+├── docs/                  one file per checkpoint: goal, theory, diagrams, sim results
+├── src/                   synthesizable VHDL, reusable board-agnostic modules + board-specific top
+├── tb/                    one dedicated testbench per hardware module in src/
+├── constraints/           master .xdc - uncomment pins as each checkpoint needs them
+└── bitstream/             generated .bit files, copied here after a hardware-verified checkpoint
+```
+
+## Building the Vivado project
+
+The Vivado project itself is not version-controlled (see `.gitignore`) -
+it's regenerated from `src/`, `tb/`, and `constraints/` on demand:
+
+```bash
+vivado -mode batch -source create_project.tcl
+```
+
+Or, from the Vivado GUI: **Tools -> Run Tcl Script...** and select
+`create_project.tcl`. This creates `vivado_project/Basys3_Sprite_Engine.xpr`
+targeting part `xc7a35tcpg236-1`, with `basys3_top` as the synthesis top and
+`clock_divider_tb` as the default simulation top.
+
+---
+
+## Checkpoint 0 - Project Setup + Full Smoke Test
+
+**Status: implemented and simulated; awaiting hardware verification.**
+
+**Goal**: verify the complete FPGA development workflow end-to-end (project
+setup -> simulation -> synthesis -> implementation -> bitstream -> board
+programming) using a minimal design, and establish the project conventions
+every later checkpoint builds on. See [docs/checkpoint0.md](docs/checkpoint0.md)
+for the full design writeup, block diagram, and module I/O tables.
+
+**Modules**: `clock_divider` (reusable), `basys3_top` (board-specific)
+
+### Simulation procedure
+
+Requires a VHDL simulator; the commands below use Vivado's built-in `xsim`
+from the command line, but the Vivado GUI's **Flow Navigator -> Run
+Simulation** works identically once the project is created.
+
+Command-line (from the project root):
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+# Compile
+xvhdl --2008 ../src/clock_divider.vhd ../src/basys3_top.vhd ../tb/clock_divider_tb.vhd ../tb/basys3_top_tb.vhd
+
+# Elaborate + run the clock_divider testbench
+xelab clock_divider_tb -s clock_divider_tb_sim
+xsim clock_divider_tb_sim -runall
+
+# Elaborate + run the basys3_top testbench
+xelab basys3_top_tb -s basys3_top_tb_sim
+xsim basys3_top_tb_sim -runall
+```
+
+Expected output: both report `PASS: ...` with zero `Error:` lines. Full
+results are recorded in [docs/checkpoint0.md](docs/checkpoint0.md#simulation-results).
+
+GUI equivalent: open the project, in the Sources pane right-click the
+testbench under the `sim_1` fileset -> **Set as Top**, then click **Run
+Simulation -> Run Behavioral Simulation** in the Flow Navigator.
+
+### Hardware test procedure
+
+1. Open (or create via `create_project.tcl`) the Vivado project.
+2. Confirm `basys3_top` is set as the top module in the `sources_1` fileset
+   (this is the design that gets synthesized - not a testbench).
+3. Flow Navigator -> **Run Synthesis**, then **Run Implementation**, then
+   **Generate Bitstream**. Wait for each to complete without critical warnings
+   or errors.
+4. Connect the Basys3 board via USB and power it on.
+5. Flow Navigator -> **Open Hardware Manager** -> **Open Target** ->
+   **Auto Connect**.
+6. **Program Device**, select the generated `.bit` file
+   (`vivado_project/Basys3_Sprite_Engine.runs/impl_1/basys3_top.bit`), and
+   program the device.
+7. **Expected result**: LED0 (bottom-left LED on the board) blinks at
+   approximately 1 Hz.
+8. Press and hold the center button (BTNC): LED0 should turn off and stay off
+   while held, then resume blinking on release.
+9. Once confirmed, copy the bitstream into the repo for the record:
+   ```bash
+   cp vivado_project/Basys3_Sprite_Engine.runs/impl_1/basys3_top.bit bitstream/basys3_top_checkpoint0.bit
+   ```
+
+### After hardware verification succeeds
+
+Per project policy, once Checkpoint 0 is confirmed working on real hardware:
+
+1. **Commit to Git** (this project isn't a git repo yet - `git init` first).
+2. **Tag the checkpoint** (e.g. `git tag checkpoint0-stable`).
+3. **Create a full backup copy** of the project directory.
+
+---
+
+## Roadmap
+
+| # | Checkpoint | Status |
+|---|---|---|
+| 0 | Project Setup + Full Smoke Test | in progress (hardware pending) |
+| 1 | VGA Infrastructure | not started |
+| 2 | Sprite ROM | not started |
+| 3 | Sprite Renderer | not started |
+| 4 | Sprite Movement | not started |
+| 5 | Button Control | not started |
+| 6 | Multiple Sprites | not started |
+| 7 | Animation System | not started |
+| 8 | Collision Detection | not started |
+| 9 | Mini Game Framework | not started |
