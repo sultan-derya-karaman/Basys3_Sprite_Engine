@@ -29,11 +29,15 @@ entity basys3_top is
         BTNR          : in  std_logic;   -- sprite move right
         led_heartbeat : out std_logic;   -- LED0
         led_collision : out std_logic;   -- LED1, lit while sprite1/sprite2 overlap
+        led_game_over : out std_logic;   -- LED2, lit while the game FSM is in GAME_OVER
         Hsync         : out std_logic;
         Vsync         : out std_logic;
         vgaRed        : out std_logic_vector(3 downto 0);
         vgaGreen      : out std_logic_vector(3 downto 0);
-        vgaBlue       : out std_logic_vector(3 downto 0)
+        vgaBlue       : out std_logic_vector(3 downto 0);
+        seg           : out std_logic_vector(6 downto 0);  -- 7-seg cathodes, active-low
+        dp            : out std_logic;                     -- decimal point, active-low (unused)
+        an            : out std_logic_vector(3 downto 0)   -- 7-seg digit anodes, active-low
     );
 end entity basys3_top;
 
@@ -53,6 +57,13 @@ architecture structural of basys3_top is
     signal video_on : std_logic;
     signal pixel_x  : unsigned(9 downto 0);
     signal pixel_y  : unsigned(9 downto 0);
+
+    -- collision and game_over each have two consumers (an LED plus, for
+    -- game_over, score_counter), so they land in internal signals rather than
+    -- being read back off the output ports
+    signal collision_s : std_logic;
+    signal game_over_s : std_logic;
+    signal score_s     : unsigned(15 downto 0);
 
 begin
 
@@ -134,7 +145,45 @@ begin
             red_o      => vgaRed,
             green_o    => vgaGreen,
             blue_o     => vgaBlue,
-            collision_o => led_collision
+            collision_o => collision_s,
+            game_over_o => game_over_s
         );
+
+    led_collision <= collision_s;
+    led_game_over <= game_over_s;
+
+    -- Score is driven by the GAME_OVER transition, not by raw collision.
+    -- Both would score once for a clean single collision, but keying off the
+    -- FSM makes "exactly one point per GAME_OVER event" true by construction:
+    -- once game_over is high it stays high for the whole episode, so any
+    -- further collision activity while already in GAME_OVER produces no new
+    -- rising edge and cannot score again.
+    --
+    -- The score survives the FSM's automatic restart (that path never asserts
+    -- rst, so the counter is untouched) but BTNC zeroes it: rst is BTNC
+    -- synchronized, so pressing it both clears the score and restarts the
+    -- game immediately. clear_i is unused here - rst_i already covers it.
+    u_score_counter : entity work.score_counter
+        generic map (
+            g_SCORE_WIDTH => 16
+        )
+        port map (
+            clk_i   => CLK100MHZ,
+            rst_i   => rst,
+            event_i => game_over_s,
+            clear_i => '0',
+            score_o => score_s
+        );
+
+    u_seven_seg_driver : entity work.seven_seg_driver
+        port map (
+            clk_i   => CLK100MHZ,
+            rst_i   => rst,
+            value_i => score_s,
+            seg_o   => seg,
+            an_o    => an
+        );
+
+    dp <= '1';   -- decimal point off (active-low)
 
 end architecture structural;
