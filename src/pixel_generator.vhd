@@ -2,18 +2,19 @@
 -- pixel_generator
 --
 -- Decides the RGB color for the current pixel, from pixel_x_i/pixel_y_i/
--- video_on_i. Internally wires sprite_controller (decides where the sprite
--- is and whether it's enabled) into sprite_renderer (decides what color
--- results). Keeping this module as the stable interface basys3_top talks
--- to means everything behind it - how many sprites, how they move, what
--- controls them - can change without touching basys3_top's wiring shape.
+-- video_on_i. Internally wires sprite_manager (owns the sprite(s): where
+-- they are, whether enabled, which animation frame) into sprite_renderer
+-- (decides what color results). Keeping this module as the stable
+-- interface basys3_top talks to means everything behind it - how many
+-- sprites, how they move, what controls them - can change without
+-- touching basys3_top's wiring shape.
 --
 -- clk_i/rst_i/btnu_i..btnc_i are passed straight through to
--- sprite_controller (this module adds no logic of its own on them) - the
+-- sprite_manager (this module adds no logic of its own on them) - the
 -- real clock/reset/button connection lives at the basys3_top level; this
 -- is just a pass-through link in that chain. Note: clk_i is the system
 -- clock (100 MHz), not the pixel clock that drives pixel_x_i/pixel_y_i/
--- video_on_i - sprite_controller's movement/debounce timing generics are
+-- video_on_i - sprite_manager's movement/debounce timing generics are
 -- calibrated for 100 MHz. sprite_x/sprite_y therefore cross from the
 -- 100 MHz domain into the pixel-clock domain as plain combinational
 -- signals into sprite_renderer (no registers on that path to go
@@ -62,7 +63,7 @@ architecture rtl of pixel_generator is
 
 begin
 
-    u_sprite_controller : entity work.sprite_controller
+    u_sprite_manager : entity work.sprite_manager
         generic map (
             g_H_VISIBLE   => g_H_VISIBLE,
             g_V_VISIBLE   => g_V_VISIBLE,
