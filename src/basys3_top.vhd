@@ -8,6 +8,7 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 
 entity basys3_top is
     generic (
@@ -19,7 +20,9 @@ entity basys3_top is
     port (
         CLK100MHZ     : in  std_logic;
         BTNC          : in  std_logic;   -- reset button, active-high
-        led_heartbeat : out std_logic    -- LED0
+        led_heartbeat : out std_logic;   -- LED0
+        Hsync         : out std_logic;
+        Vsync         : out std_logic
     );
 end entity basys3_top;
 
@@ -30,6 +33,16 @@ architecture structural of basys3_top is
 
     signal tick          : std_logic;
     signal heartbeat_reg : std_logic := '0';
+
+    signal clk_pixel : std_logic;
+
+    signal rst_pixel_sync : std_logic_vector(1 downto 0) := (others => '0');
+    signal rst_pixel      : std_logic;
+
+    -- Not consumed yet - pixel generation starts at Checkpoint 3 (Sprite Renderer)
+    signal video_on : std_logic;
+    signal pixel_x  : unsigned(9 downto 0);
+    signal pixel_y  : unsigned(9 downto 0);
 
 begin
 
@@ -66,5 +79,34 @@ begin
     end process;
 
     led_heartbeat <= heartbeat_reg;
+
+    u_pixel_clock : entity work.pixel_clock
+        port map (
+            clk_i       => CLK100MHZ,
+            rst_i       => rst,
+            clk_pixel_o => clk_pixel
+        );
+
+    -- 2-FF synchronizer: rst is registered in the CLK100MHZ domain, so it must be
+    -- re-synchronized before use as a reset in the clk_pixel domain.
+    process (clk_pixel)
+    begin
+        if rising_edge(clk_pixel) then
+            rst_pixel_sync(0) <= rst;
+            rst_pixel_sync(1) <= rst_pixel_sync(0);
+        end if;
+    end process;
+    rst_pixel <= rst_pixel_sync(1);
+
+    u_vga_timing : entity work.vga_timing
+        port map (
+            clk_i      => clk_pixel,
+            rst_i      => rst_pixel,
+            hsync_o    => Hsync,
+            vsync_o    => Vsync,
+            video_on_o => video_on,
+            pixel_x_o  => pixel_x,
+            pixel_y_o  => pixel_y
+        );
 
 end architecture structural;

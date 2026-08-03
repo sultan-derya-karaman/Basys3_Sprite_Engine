@@ -5,7 +5,7 @@
 ## port names exactly. Source: Digilent Basys3 master XDC.
 
 ## ------------------------------------------------------------------------
-## Checkpoint 0 - active pins
+## Checkpoint 0 + 1 - active pins
 ## ------------------------------------------------------------------------
 
 # Basys3 configuration bank 0 is powered at 3.3V - without these, write_bitstream
@@ -27,6 +27,13 @@ set_property PACKAGE_PIN U18 [get_ports BTNC]
 # Heartbeat LED (LED0)
 set_property PACKAGE_PIN U16 [get_ports led_heartbeat]
     set_property IOSTANDARD LVCMOS33 [get_ports led_heartbeat]
+
+# VGA sync outputs (Checkpoint 1). Color pins (vgaRed/vgaGreen/vgaBlue) stay
+# commented below until pixel generation exists (Checkpoint 3+).
+set_property PACKAGE_PIN P19 [get_ports Hsync]
+    set_property IOSTANDARD LVCMOS33 [get_ports Hsync]
+set_property PACKAGE_PIN R19 [get_ports Vsync]
+    set_property IOSTANDARD LVCMOS33 [get_ports Vsync]
 
 ## ------------------------------------------------------------------------
 ## Reserved for later checkpoints - uncomment and rename ports when needed
@@ -108,7 +115,7 @@ set_property PACKAGE_PIN U16 [get_ports led_heartbeat]
 #set_property PACKAGE_PIN U17 [get_ports BTND]
     #set_property IOSTANDARD LVCMOS33 [get_ports BTND]
 
-## VGA Connector (Checkpoint 1)
+## VGA Connector color pins (Checkpoint 3+, once pixel generation exists)
 #set_property PACKAGE_PIN G19 [get_ports {vgaRed[0]}]
     #set_property IOSTANDARD LVCMOS33 [get_ports {vgaRed[0]}]
 #set_property PACKAGE_PIN H19 [get_ports {vgaRed[1]}]
@@ -133,7 +140,3 @@ set_property PACKAGE_PIN U16 [get_ports led_heartbeat]
     #set_property IOSTANDARD LVCMOS33 [get_ports {vgaGreen[2]}]
 #set_property PACKAGE_PIN D17 [get_ports {vgaGreen[3]}]
     #set_property IOSTANDARD LVCMOS33 [get_ports {vgaGreen[3]}]
-#set_property PACKAGE_PIN P19 [get_ports Hsync]
-    #set_property IOSTANDARD LVCMOS33 [get_ports Hsync]
-#set_property PACKAGE_PIN R19 [get_ports Vsync]
-    #set_property IOSTANDARD LVCMOS33 [get_ports Vsync]

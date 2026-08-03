@@ -39,7 +39,7 @@ targeting part `xc7a35tcpg236-1`, with `basys3_top` as the synthesis top and
 
 ## Checkpoint 0 - Project Setup + Full Smoke Test
 
-**Status: implemented and simulated; awaiting hardware verification.**
+**Status: hardware-verified (`checkpoint0-stable`).**
 
 **Goal**: verify the complete FPGA development workflow end-to-end (project
 setup -> simulation -> synthesis -> implementation -> bitstream -> board
@@ -112,12 +112,53 @@ Per project policy, once Checkpoint 0 is confirmed working on real hardware:
 
 ---
 
+## Checkpoint 1 - VGA Infrastructure
+
+**Status: implemented and simulated; hardware pending.**
+
+**Goal**: reusable VGA timing core - `hsync`/`vsync`, pixel coordinates,
+`video_on`. No pixel data, no color, no sprites. See
+[docs/checkpoint1.md](docs/checkpoint1.md) for full I/O tables and design notes.
+
+**Modules**: `pixel_clock`, `vga_timing` (both reusable); `basys3_top` modified
+to instantiate them and drive `Hsync`/`Vsync`.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/pixel_clock.vhd ../src/vga_timing.vhd ../tb/pixel_clock_tb.vhd ../tb/vga_timing_tb.vhd
+
+xelab pixel_clock_tb -s pixel_clock_tb_sim
+xsim pixel_clock_tb_sim -runall
+
+xelab vga_timing_tb -s vga_timing_tb_sim
+xsim vga_timing_tb_sim -runall
+```
+
+Expected: both report `PASS: ...`, zero `Error:` lines. Results recorded in
+[docs/checkpoint1.md](docs/checkpoint1.md#simulation-results). GUI equivalent
+is the same as Checkpoint 0 (set the testbench as sim top, Run Behavioral Simulation).
+
+### Hardware test procedure
+
+Same flow as Checkpoint 0 (synthesize `basys3_top` -> implement -> generate
+bitstream -> program). Connect a VGA monitor/cable to the Basys3's VGA port.
+
+**Expected result**: screen is black (no color output yet), but the monitor
+should report a valid, locked signal - typically shown in its on-screen
+display as "640x480 @ 60Hz" or similar - rather than "No Signal" / "Out of
+Range". That confirms `hsync`/`vsync` timing is correct.
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
 |---|---|---|
-| 0 | Project Setup + Full Smoke Test | in progress (hardware pending) |
-| 1 | VGA Infrastructure | not started |
+| 0 | Project Setup + Full Smoke Test | hardware-verified |
+| 1 | VGA Infrastructure | implemented, sim-verified, hardware pending |
 | 2 | Sprite ROM | not started |
 | 3 | Sprite Renderer | not started |
 | 4 | Sprite Movement | not started |
