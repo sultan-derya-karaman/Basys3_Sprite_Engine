@@ -13,6 +13,12 @@
 -- Adding a third+ sprite means one more sprite_controller instance and one
 -- more set of output ports - the same shape as this checkpoint's addition,
 -- not a restructure.
+--
+-- Since Checkpoint 12: also instantiates collision_detector. Both sprites'
+-- position/enable are held in internal signals (sprite1_*_s / sprite2_*_s)
+-- which feed both collision_detector and the corresponding output ports -
+-- output ports must not be read, so they can't be used as the source for
+-- the collision comparison directly.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -46,12 +52,31 @@ entity sprite_manager is
         sprite2_x            : out unsigned(9 downto 0);
         sprite2_y             : out unsigned(9 downto 0);
         sprite2_enable        : out std_logic;
-        sprite2_frame_index   : out unsigned(0 downto 0)
+        sprite2_frame_index   : out unsigned(0 downto 0);
+        collision            : out std_logic
     );
 end entity sprite_manager;
 
 architecture rtl of sprite_manager is
+
+    -- Internal copies: read by collision_detector and driven onto the
+    -- like-named output ports below (output ports themselves must not be read).
+    signal sprite1_x_s      : unsigned(9 downto 0);
+    signal sprite1_y_s      : unsigned(9 downto 0);
+    signal sprite1_enable_s : std_logic;
+    signal sprite2_x_s      : unsigned(9 downto 0);
+    signal sprite2_y_s      : unsigned(9 downto 0);
+    signal sprite2_enable_s : std_logic;
+
 begin
+
+    sprite_x      <= sprite1_x_s;
+    sprite_y      <= sprite1_y_s;
+    sprite_enable <= sprite1_enable_s;
+
+    sprite2_x      <= sprite2_x_s;
+    sprite2_y      <= sprite2_y_s;
+    sprite2_enable <= sprite2_enable_s;
 
     u_sprite_controller : entity work.sprite_controller
         generic map (
@@ -71,9 +96,9 @@ begin
             btnl_i        => btnl_i,
             btnr_i        => btnr_i,
             btnc_i        => btnc_i,
-            sprite_x      => sprite_x,
-            sprite_y      => sprite_y,
-            sprite_enable => sprite_enable,
+            sprite_x      => sprite1_x_s,
+            sprite_y      => sprite1_y_s,
+            sprite_enable => sprite1_enable_s,
             frame_index   => frame_index
         );
 
@@ -93,10 +118,24 @@ begin
         port map (
             clk_i         => clk_i,
             rst_i         => rst_i,
-            sprite_x      => sprite2_x,
-            sprite_y      => sprite2_y,
-            sprite_enable => sprite2_enable,
+            sprite_x      => sprite2_x_s,
+            sprite_y      => sprite2_y_s,
+            sprite_enable => sprite2_enable_s,
             frame_index   => sprite2_frame_index
+        );
+
+    u_collision_detector : entity work.collision_detector
+        generic map (
+            g_SPRITE_SIZE => g_SPRITE_SIZE
+        )
+        port map (
+            sprite1_x_i      => sprite1_x_s,
+            sprite1_y_i      => sprite1_y_s,
+            sprite1_enable_i => sprite1_enable_s,
+            sprite2_x_i      => sprite2_x_s,
+            sprite2_y_i      => sprite2_y_s,
+            sprite2_enable_i => sprite2_enable_s,
+            collision_o      => collision
         );
 
 end architecture rtl;

@@ -5,7 +5,7 @@
 ## port names exactly. Source: Digilent Basys3 master XDC.
 
 ## ------------------------------------------------------------------------
-## Checkpoint 0 + 1 + 2 + 7 - active pins
+## Checkpoint 0 + 1 + 2 + 7 + 12 - active pins
 ## ------------------------------------------------------------------------
 
 # Basys3 configuration bank 0 is powered at 3.3V - without these, write_bitstream
@@ -43,6 +43,10 @@ set_property PACKAGE_PIN T17 [get_ports BTNR]
 # Heartbeat LED (LED0)
 set_property PACKAGE_PIN U16 [get_ports led_heartbeat]
     set_property IOSTANDARD LVCMOS33 [get_ports led_heartbeat]
+
+# Collision indicator LED (LED1, Checkpoint 12)
+set_property PACKAGE_PIN E19 [get_ports led_collision]
+    set_property IOSTANDARD LVCMOS33 [get_ports led_collision]
 
 # VGA sync outputs (Checkpoint 1)
 set_property PACKAGE_PIN P19 [get_ports Hsync]
@@ -115,8 +119,6 @@ set_property PACKAGE_PIN D17 [get_ports {vgaGreen[3]}]
     #set_property IOSTANDARD LVCMOS33 [get_ports {sw[15]}]
 
 # Remaining LEDs
-#set_property PACKAGE_PIN E19 [get_ports {LED[1]}]
-    #set_property IOSTANDARD LVCMOS33 [get_ports {LED[1]}]
 #set_property PACKAGE_PIN U19 [get_ports {LED[2]}]
     #set_property IOSTANDARD LVCMOS33 [get_ports {LED[2]}]
 #set_property PACKAGE_PIN V19 [get_ports {LED[3]}]

@@ -50,7 +50,8 @@ entity pixel_generator is
         btnc_i     : in  std_logic := '0';
         red_o      : out std_logic_vector(3 downto 0);
         green_o    : out std_logic_vector(3 downto 0);
-        blue_o     : out std_logic_vector(3 downto 0)
+        blue_o     : out std_logic_vector(3 downto 0);
+        collision_o : out std_logic
     );
 end entity pixel_generator;
 
@@ -88,7 +89,8 @@ begin
             sprite2_x           => sprite2_x,
             sprite2_y           => sprite2_y,
             sprite2_enable      => sprite2_enable,
-            sprite2_frame_index => sprite2_frame_index
+            sprite2_frame_index => sprite2_frame_index,
+            collision           => collision_o
         );
 
     u_sprite_renderer : entity work.sprite_renderer

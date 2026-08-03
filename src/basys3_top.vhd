@@ -28,6 +28,7 @@ entity basys3_top is
         BTNL          : in  std_logic;   -- sprite move left
         BTNR          : in  std_logic;   -- sprite move right
         led_heartbeat : out std_logic;   -- LED0
+        led_collision : out std_logic;   -- LED1, lit while sprite1/sprite2 overlap
         Hsync         : out std_logic;
         Vsync         : out std_logic;
         vgaRed        : out std_logic_vector(3 downto 0);
@@ -132,7 +133,8 @@ begin
             btnc_i     => BTNC,
             red_o      => vgaRed,
             green_o    => vgaGreen,
-            blue_o     => vgaBlue
+            blue_o     => vgaBlue,
+            collision_o => led_collision
         );
 
 end architecture structural;

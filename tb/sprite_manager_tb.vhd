@@ -17,6 +17,14 @@
 -- fixed at g_SPRITE2_START_X/Y (overridden here to small test values),
 -- enabled, and never moved by BTNR (which is held throughout, to confirm
 -- it only affects sprite 1).
+--
+-- Since Checkpoint 12: also confirms the collision output reflects the
+-- real AABB state (collision_detector's own logic is exhaustively verified
+-- separately in collision_detector_tb - this just checks the wiring).
+-- With sprite1 at (3,2) and sprite2 fixed at (7,5), both size 4: boxes
+-- [3,7)x[2,6) and [7,11)x[5,9) touch but don't overlap (collision='0') at
+-- reset; after sprite1's first move right to x=4, box [4,8) overlaps
+-- [7,11) (collision='1').
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -57,6 +65,7 @@ architecture sim of sprite_manager_tb is
     signal sprite2_y             : unsigned(9 downto 0);
     signal sprite2_enable        : std_logic;
     signal sprite2_frame_index   : unsigned(0 downto 0);
+    signal collision : std_logic;
     signal sim_done : boolean := false;
 
 begin
@@ -90,7 +99,8 @@ begin
             sprite2_x           => sprite2_x,
             sprite2_y           => sprite2_y,
             sprite2_enable      => sprite2_enable,
-            sprite2_frame_index => sprite2_frame_index
+            sprite2_frame_index => sprite2_frame_index,
+            collision           => collision
         );
 
     watchdog : process
@@ -127,6 +137,8 @@ begin
             report "FAIL: sprite2_y not fixed at g_SPRITE2_START_Y" severity error;
         assert sprite2_enable = '1'
             report "FAIL: sprite2_enable expected '1'" severity error;
+        assert collision = '0'
+            report "FAIL: collision expected '0' at reset (boxes touch but don't overlap)" severity error;
 
         -- animation forwarded: frame_index toggles on its own schedule (80 ns < 190 ns, checked first)
         wait for c_FIRST_ANIM_WAIT;
@@ -137,6 +149,8 @@ begin
         wait for c_FIRST_MOVE_WAIT - c_FIRST_ANIM_WAIT;
         assert sprite_x = to_unsigned(c_START_X + 1, sprite_x'length)
             report "FAIL: movement not forwarded correctly through sprite_manager" severity error;
+        assert collision = '1'
+            report "FAIL: collision expected '1' after sprite1's first move (boxes now overlap)" severity error;
 
         -- sprite 2 unaffected by BTNR - still fixed, even after sprite 1 moved
         assert sprite2_x = to_unsigned(c_SPRITE2_X, sprite2_x'length)
@@ -144,7 +158,7 @@ begin
         assert sprite2_y = to_unsigned(c_SPRITE2_Y, sprite2_y'length)
             report "FAIL: sprite2_y moved - BTNR should only affect sprite 1" severity error;
 
-        report "PASS: sprite_manager verified - forwards sprite 1's position/enable/frame_index, and sprite 2's fixed position/enable, correctly through the wrapper"
+        report "PASS: sprite_manager verified - forwards sprite 1's position/enable/frame_index, sprite 2's fixed position/enable, and the collision signal, correctly through the wrapper"
             severity note;
 
         sim_done <= true;
