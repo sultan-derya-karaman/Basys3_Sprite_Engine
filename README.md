@@ -231,6 +231,50 @@ hardware-visible behavior this checkpoint.
 
 ---
 
+## Checkpoint 4 - Sprite Renderer
+
+**Status: implemented and simulated; hardware pending.**
+
+**Goal**: replace Checkpoint 2's hardcoded square with a real renderer that
+reads pixel data from `sprite_rom` - one static, centered 32x32 sprite, no
+movement, no animation, no multiple sprites, no transparency, no scaling.
+See [docs/checkpoint4.md](docs/checkpoint4.md) for the full rendering
+pipeline, design decisions, and rejected alternatives.
+
+**Modules**: `sprite_renderer` (new, instantiates `sprite_rom`);
+`pixel_generator` rewritten as a thin pass-through to it (same external
+interface). `basys3_top` and `sprite_rom` unmodified.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/sprite_rom.vhd ../src/sprite_renderer.vhd ../tb/sprite_renderer_tb.vhd
+xelab sprite_renderer_tb -s sprite_renderer_tb_sim
+xsim sprite_renderer_tb_sim -runall
+```
+
+Expected: `PASS: sprite_renderer verified exhaustively over 40x36 screen x 2 video_on states ...`,
+zero `Error:` lines. Regression: re-run all Checkpoint 0-3 testbenches
+against the current sources (`pixel_generator_tb` was updated to match
+`pixel_generator`'s new delegated behavior) - all still `PASS`. Full results
+in [docs/checkpoint4.md](docs/checkpoint4.md#verification).
+
+### Vivado project integration
+
+`create_project.tcl` picks up new files automatically (wildcard glob, no
+script changes needed). Verified by regenerating `vivado_project/` from
+scratch: `sprite_renderer.vhd` is in `sources_1` with synthesis and
+simulation both enabled, `sprite_renderer_tb.vhd` is in `sim_1`.
+
+### Hardware test procedure
+
+Same flow as Checkpoints 0-2. **Expected result**: black screen with one
+centered white 32x32 filled circle (replacing Checkpoint 2's square).
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
@@ -239,7 +283,7 @@ hardware-visible behavior this checkpoint.
 | 1 | VGA Infrastructure | implemented, sim-verified, hardware pending |
 | 2 | Pixel Generator (first visible square) | implemented, sim-verified, hardware pending |
 | 3 | Sprite ROM | implemented, sim-verified, not yet integrated |
-| 4 | Sprite Movement | not started |
+| 4 | Sprite Renderer | implemented, sim-verified, hardware pending |
 | 5 | Button Control | not started |
 | 6 | Multiple Sprites | not started |
 | 7 | Animation System | not started |
