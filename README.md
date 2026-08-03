@@ -275,6 +275,53 @@ centered white 32x32 filled circle (replacing Checkpoint 2's square).
 
 ---
 
+## Checkpoint 5 - Sprite Controller
+
+**Status: implemented and simulated; behaviorally identical to Checkpoint 4 on hardware.**
+
+**Goal**: a reusable module owning the sprite's position (`sprite_x`,
+`sprite_y`) and enable state (`sprite_enable`) - static/centered and always
+enabled for now, but `sprite_renderer` no longer hardcodes position itself.
+Pure architecture change; nothing new to see on screen. See
+[docs/checkpoint5.md](docs/checkpoint5.md) for full design rationale and
+rejected alternatives.
+
+**Modules**: `sprite_controller` (new); `sprite_renderer` modified (position
+generics -> position/enable ports, no longer knows screen size);
+`pixel_generator` modified internally (instantiates both, wires them
+together) but its external interface is unchanged, so `basys3_top` needed
+zero modifications.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/sprite_controller.vhd ../tb/sprite_controller_tb.vhd
+xelab sprite_controller_tb -s sprite_controller_tb_sim
+xsim sprite_controller_tb_sim -runall
+```
+
+Expected: `PASS: sprite_controller verified - centering formula correct for two generic combinations, sprite_enable always '1'`,
+zero `Error:` lines. Regression: re-run all Checkpoint 0-4 testbenches
+against the current sources (`sprite_renderer_tb` was updated for the new
+port interface; `pixel_generator_tb` needed **no changes** at all) - all
+still `PASS`. Full results in [docs/checkpoint5.md](docs/checkpoint5.md#verification).
+
+### Vivado project integration
+
+`create_project.tcl` picks up new files automatically (wildcard glob, no
+script changes needed). Verified by regenerating `vivado_project/` from
+scratch: `sprite_controller.vhd` is in `sources_1` with synthesis and
+simulation both enabled, `sprite_controller_tb.vhd` is in `sim_1`.
+
+### Hardware test procedure
+
+Same flow as Checkpoints 0-2. **Expected result**: identical to Checkpoint 4
+- black screen, one centered white 32x32 filled circle.
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
@@ -284,7 +331,7 @@ centered white 32x32 filled circle (replacing Checkpoint 2's square).
 | 2 | Pixel Generator (first visible square) | implemented, sim-verified, hardware pending |
 | 3 | Sprite ROM | implemented, sim-verified, not yet integrated |
 | 4 | Sprite Renderer | implemented, sim-verified, hardware pending |
-| 5 | Button Control | not started |
+| 5 | Sprite Controller | implemented, sim-verified, hardware pending |
 | 6 | Multiple Sprites | not started |
 | 7 | Animation System | not started |
 | 8 | Collision Detection | not started |
