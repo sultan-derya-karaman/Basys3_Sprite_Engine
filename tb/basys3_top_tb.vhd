@@ -26,6 +26,7 @@ architecture sim of basys3_top_tb is
 
     signal clk      : std_logic := '0';
     signal btnc     : std_logic := '1';
+    signal btnu, btnd, btnl, btnr : std_logic := '0';  -- unused by this testbench; movement covered by sprite_controller_tb
     signal led      : std_logic;
     signal sim_done : boolean   := false;
 
@@ -40,6 +41,10 @@ begin
         port map (
             CLK100MHZ     => clk,
             BTNC          => btnc,
+            BTNU          => btnu,
+            BTND          => btnd,
+            BTNL          => btnl,
+            BTNR          => btnr,
             led_heartbeat => led
         );
 

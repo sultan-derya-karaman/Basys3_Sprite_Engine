@@ -366,6 +366,67 @@ hardware-visible behavior this checkpoint.
 
 ---
 
+## Checkpoint 7 - Sprite Movement
+
+**Status: implemented, simulated, and wired to real hardware (approved architecture update, same session) - hardware test pending.**
+
+**Goal**: real, button-driven sprite movement (1px per tick, boundary
+clamped, opposite directions cancel, `reset_request` snaps back to center).
+First implemented in isolation (movement logic in `sprite_controller.vhd`,
+electrically disconnected from real hardware by design); then, after
+review and approval, wired through `pixel_generator.vhd`/`basys3_top.vhd`
+to the real 100 MHz clock and the five Basys3 buttons. See
+[docs/checkpoint7.md](docs/checkpoint7.md) for the full design rationale, a
+real cross-process timing subtlety encountered during verification, the
+mandatory Architecture Review, and the follow-up wiring update.
+
+**Modules**: `sprite_controller` (movement logic; instantiates
+`input_controller` and its own `clock_divider` for movement pacing),
+`pixel_generator` (added `clk_i`/`rst_i`/button pass-through ports, each
+defaulted so its own testbench needed no changes), `basys3_top` (added
+`BTNU`/`BTND`/`BTNL`/`BTNR` ports; wires `CLK100MHZ`, `rst`, and all five
+buttons down into `pixel_generator` - `BTNC` now does double duty as both
+the board-wide reset and the sprite's `reset_request`). `sprite_renderer`
+and `sprite_rom` are unmodified throughout.
+
+### Simulation procedure
+
+```bash
+mkdir sim_tmp && cd sim_tmp
+
+xvhdl --2008 ../src/clock_divider.vhd ../src/input_controller.vhd ../src/sprite_controller.vhd ../tb/sprite_controller_tb.vhd
+xelab sprite_controller_tb -s sprite_controller_tb_sim
+xsim sprite_controller_tb_sim -runall
+```
+
+Expected: `PASS: sprite_controller verified - initial position, 1px/tick movement in all 4 directions, boundary clamping, opposite-direction cancellation, diagonal movement, and reset_request override`,
+zero `Error:` lines. Regression: re-run all Checkpoint 0-6 testbenches
+against the current sources - all still `PASS` both before and after the
+wiring update (`pixel_generator_tb` needed **no changes** either time;
+`basys3_top_tb` needed a small update after wiring, tying the four new
+button ports to `'0'`). Full results in
+[docs/checkpoint7.md](docs/checkpoint7.md#verification).
+
+### Vivado project integration
+
+`create_project.tcl` needed no changes (wildcard glob), both for the
+original movement implementation and the follow-up wiring. Verified both
+times by regenerating `vivado_project/` from scratch: all modified files
+(`sprite_controller.vhd`, then `basys3_top.vhd`/`pixel_generator.vhd`) show
+`USED_IN_SYNTHESIS = 1` and `USED_IN_SIMULATION = 1` in `sources_1`.
+
+### Hardware test procedure
+
+Same flow as Checkpoints 0-2 (synthesize `basys3_top` -> implement ->
+generate bitstream -> program - not run yet as part of this checkpoint).
+**Expected result**: centered white circle at power-up/`BTNC`; holding
+`BTNU`/`BTND`/`BTNL`/`BTNR` moves it 1px at a time (~10 ms/pixel) in that
+direction, clamped to stay fully on screen; opposite-direction pairs held
+together produce no movement on that axis; `BTNC` snaps the sprite back to
+center and holds it there even if another button is held at the same time.
+
+---
+
 ## Roadmap
 
 | # | Checkpoint | Status |
@@ -377,6 +438,6 @@ hardware-visible behavior this checkpoint.
 | 4 | Sprite Renderer | implemented, sim-verified, hardware pending |
 | 5 | Sprite Controller | implemented, sim-verified, hardware pending |
 | 6 | Input Controller | implemented, sim-verified, not yet integrated |
-| 7 | Animation System | not started |
+| 7 | Sprite Movement | implemented, sim-verified, wired to hardware, hardware test pending |
 | 8 | Collision Detection | not started |
 | 9 | Mini Game Framework | not started |

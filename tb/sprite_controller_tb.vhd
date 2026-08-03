@@ -1,11 +1,35 @@
 --------------------------------------------------------------------------------
 -- sprite_controller_tb
 --
--- Self-checking testbench for sprite_controller. Purely combinational,
--- generic-driven constant outputs - no signal to sweep, so this checks the
--- centering formula against two different generic combinations (not just
--- the default 640x480x32) to confirm it's genuinely generic, plus confirms
--- sprite_enable is always '1'.
+-- Self-checking testbench for sprite_controller, now covering real movement
+-- (Checkpoint 7) in addition to the static centering check from Checkpoint 5.
+--
+-- Timing strategy: each phase starts with its own fresh reset pulse, with
+-- the target button(s) already asserted BEFORE reset releases. Because
+-- input_controller's debounce state (and sprite_controller's own move_tick
+-- generator) are both reset by rst_i and start counting from the same known
+-- zero, the exact cycle at which a button's debounce commits, and the exact
+-- cycle of every subsequent move_tick, are both fully deterministic and
+-- computable by hand - not estimated with safety margins. This lets the
+-- test assert an EXACT pixel count per phase, directly verifying "1 pixel
+-- per event" rather than just "eventually moves".
+--
+-- The exact first-move offset (190 ns, below) was determined empirically
+-- with a scratch probe testbench rather than hand-derived, because it
+-- involves two chained registered-signal hops across process boundaries
+-- (clock_divider's tick_o as read by input_controller's debounce process,
+-- and input_controller's debounced output as read by sprite_controller's
+-- position register) - each adds a one-cycle observation delay beyond the
+-- producing register's own internal transition, which is easy to get
+-- wrong by hand (an earlier hand-derived estimate of 180 ns was off by
+-- exactly one cycle for exactly this reason). What matters for the
+-- assertions below is the steady-state period once movement starts, which
+-- IS exactly g_MOVE_TICK_DIV clock cycles (60 ns) - confirmed empirically
+-- and everything after the first move is spaced by that clean period.
+--
+-- Small synthetic screen (g_H_VISIBLE=10, g_V_VISIBLE=8, g_SPRITE_SIZE=4)
+-- gives start position (3, 2) and bounds x in [0,6], y in [0,4] - close
+-- enough that boundary clamping is reached in just a few move_ticks.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -17,65 +41,193 @@ end entity sprite_controller_tb;
 
 architecture sim of sprite_controller_tb is
 
-    signal sprite_x_a      : unsigned(9 downto 0);
-    signal sprite_y_a      : unsigned(9 downto 0);
-    signal sprite_enable_a : std_logic;
+    constant c_CLK_PERIOD   : time := 10 ns;
+    constant c_DEBOUNCE_DIV : positive := 4;
+    constant c_STABLE_CNT   : positive := 3;
+    constant c_MOVE_DIV     : positive := 6;
 
-    signal sprite_x_b      : unsigned(9 downto 0);
-    signal sprite_y_b      : unsigned(9 downto 0);
-    signal sprite_enable_b : std_logic;
+    constant c_H_VISIBLE   : natural := 10;
+    constant c_V_VISIBLE   : natural := 8;
+    constant c_SPRITE_SIZE : natural := 4;
+    constant c_START_X     : natural := (c_H_VISIBLE - c_SPRITE_SIZE) / 2;  -- 3
+    constant c_START_Y     : natural := (c_V_VISIBLE - c_SPRITE_SIZE) / 2;  -- 2
+    constant c_MAX_X       : natural := c_H_VISIBLE - c_SPRITE_SIZE;        -- 6
+    constant c_MAX_Y       : natural := c_V_VISIBLE - c_SPRITE_SIZE;        -- 4
+
+    -- hand-derived timing (see header comment)
+    constant c_MOVE_TICK_PERIOD : time := c_MOVE_DIV * c_CLK_PERIOD;  -- 60 ns
+    constant c_FIRST_MOVE_WAIT  : time := 190 ns;                      -- empirically verified, see header comment
+    constant c_EPS              : time := 1 ns;                        -- clear of the exact edge
+
+    signal clk    : std_logic := '0';
+    signal rst    : std_logic := '1';
+    signal btnu, btnd, btnl, btnr, btnc : std_logic := '0';
+    signal sprite_x      : unsigned(9 downto 0);
+    signal sprite_y      : unsigned(9 downto 0);
+    signal sprite_enable : std_logic;
+    signal sim_done : boolean := false;
 
 begin
 
-    -- default generics: 640x480 screen, 32x32 sprite -> expect (304, 224)
-    dut_default : entity work.sprite_controller
-        port map (
-            sprite_x      => sprite_x_a,
-            sprite_y      => sprite_y_a,
-            sprite_enable => sprite_enable_a
-        );
+    clk <= not clk after c_CLK_PERIOD / 2 when not sim_done else '0';
 
-    -- custom generics: 40x36 screen, 32x32 sprite -> expect (4, 2)
-    dut_custom : entity work.sprite_controller
+    dut : entity work.sprite_controller
         generic map (
-            g_H_VISIBLE   => 40,
-            g_V_VISIBLE   => 36,
-            g_SPRITE_SIZE => 32
+            g_H_VISIBLE           => c_H_VISIBLE,
+            g_V_VISIBLE           => c_V_VISIBLE,
+            g_SPRITE_SIZE         => c_SPRITE_SIZE,
+            g_MOVE_TICK_DIV       => c_MOVE_DIV,
+            g_DEBOUNCE_TICK_DIV   => c_DEBOUNCE_DIV,
+            g_DEBOUNCE_STABLE_CNT => c_STABLE_CNT
         )
         port map (
-            sprite_x      => sprite_x_b,
-            sprite_y      => sprite_y_b,
-            sprite_enable => sprite_enable_b
+            clk_i         => clk,
+            rst_i         => rst,
+            btnu_i        => btnu,
+            btnd_i        => btnd,
+            btnl_i        => btnl,
+            btnr_i        => btnr,
+            btnc_i        => btnc,
+            sprite_x      => sprite_x,
+            sprite_y      => sprite_y,
+            sprite_enable => sprite_enable
         );
 
-    check : process
+    watchdog : process
     begin
-        wait for 1 ns;
+        wait for 5000 ns;
+        assert sim_done
+            report "FAIL: watchdog timeout - stimulus never completed"
+            severity failure;
+        wait;
+    end process watchdog;
 
-        assert sprite_x_a = to_unsigned(304, sprite_x_a'length)
-            report "FAIL: default sprite_x expected 304, got " & integer'image(to_integer(sprite_x_a))
-            severity error;
-        assert sprite_y_a = to_unsigned(224, sprite_y_a'length)
-            report "FAIL: default sprite_y expected 224, got " & integer'image(to_integer(sprite_y_a))
-            severity error;
-        assert sprite_enable_a = '1'
-            report "FAIL: default sprite_enable expected '1'"
-            severity error;
+    stimulus : process
+        procedure release_all_buttons is
+        begin
+            btnu <= '0'; btnd <= '0'; btnl <= '0'; btnr <= '0'; btnc <= '0';
+        end procedure release_all_buttons;
 
-        assert sprite_x_b = to_unsigned(4, sprite_x_b'length)
-            report "FAIL: custom sprite_x expected 4, got " & integer'image(to_integer(sprite_x_b))
-            severity error;
-        assert sprite_y_b = to_unsigned(2, sprite_y_b'length)
-            report "FAIL: custom sprite_y expected 2, got " & integer'image(to_integer(sprite_y_b))
-            severity error;
-        assert sprite_enable_b = '1'
-            report "FAIL: custom sprite_enable expected '1'"
-            severity error;
+        -- Starts a fresh reset pulse with whatever button levels are already
+        -- set, and releases it synchronized to a clk edge (E0). All timing
+        -- in each phase is measured relative to the return of this call.
+        procedure fresh_reset is
+        begin
+            rst <= '1';
+            wait for c_CLK_PERIOD * 5;
+            wait until rising_edge(clk);
+            rst <= '0';
+        end procedure fresh_reset;
 
-        report "PASS: sprite_controller verified - centering formula correct for two generic combinations, sprite_enable always '1'"
+        procedure check_pos (x, y : natural; msg : string) is
+        begin
+            assert sprite_x = to_unsigned(x, sprite_x'length)
+                report "FAIL: sprite_x expected " & integer'image(x) &
+                       " got " & integer'image(to_integer(sprite_x)) & " (" & msg & ")"
+                severity error;
+            assert sprite_y = to_unsigned(y, sprite_y'length)
+                report "FAIL: sprite_y expected " & integer'image(y) &
+                       " got " & integer'image(to_integer(sprite_y)) & " (" & msg & ")"
+                severity error;
+        end procedure check_pos;
+    begin
+        -- Phase 0: initial/reset position, no buttons held
+        release_all_buttons;
+        fresh_reset;
+        wait for c_EPS;
+        check_pos(c_START_X, c_START_Y, "initial position after reset");
+        assert sprite_enable = '1'
+            report "FAIL: sprite_enable expected '1'" severity error;
+
+        -- Phase 1: hold right -> 3 moves reaches c_MAX_X (6), 4th attempt clamps
+        release_all_buttons;
+        btnr <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X + 1, c_START_Y, "right, move 1");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X + 2, c_START_Y, "right, move 2");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_MAX_X, c_START_Y, "right, move 3 (reaches max)");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_MAX_X, c_START_Y, "right, move 4 attempt (clamped)");
+
+        -- Phase 2: hold left -> 3 moves reaches 0, 4th attempt clamps
+        release_all_buttons;
+        btnl <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X - 1, c_START_Y, "left, move 1");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X - 2, c_START_Y, "left, move 2");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(0, c_START_Y, "left, move 3 (reaches min)");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(0, c_START_Y, "left, move 4 attempt (clamped)");
+
+        -- Phase 3: hold down -> 2 moves reaches c_MAX_Y (4), 3rd attempt clamps
+        release_all_buttons;
+        btnd <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X, c_START_Y + 1, "down, move 1");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X, c_MAX_Y, "down, move 2 (reaches max)");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X, c_MAX_Y, "down, move 3 attempt (clamped)");
+
+        -- Phase 4: hold up -> 2 moves reaches 0, 3rd attempt clamps
+        release_all_buttons;
+        btnu <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X, c_START_Y - 1, "up, move 1");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X, 0, "up, move 2 (reaches min)");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X, 0, "up, move 3 attempt (clamped)");
+
+        -- Phase 5: hold left+right together -> horizontal position never changes
+        release_all_buttons;
+        btnl <= '1'; btnr <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X, c_START_Y, "left+right, after move 1 (cancel)");
+        wait for c_MOVE_TICK_PERIOD * 3;
+        check_pos(c_START_X, c_START_Y, "left+right, after move 4 (still cancel)");
+
+        -- Phase 6: hold up+down together -> vertical position never changes
+        release_all_buttons;
+        btnu <= '1'; btnd <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X, c_START_Y, "up+down, after move 1 (cancel)");
+        wait for c_MOVE_TICK_PERIOD * 3;
+        check_pos(c_START_X, c_START_Y, "up+down, after move 4 (still cancel)");
+
+        -- Phase 7: hold right+down together (diagonal, not opposite) -> both move
+        release_all_buttons;
+        btnr <= '1'; btnd <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X + 1, c_START_Y + 1, "right+down, move 1 (diagonal)");
+        wait for c_MOVE_TICK_PERIOD;
+        check_pos(c_START_X + 2, c_MAX_Y, "right+down, move 2 (y reaches max)");
+
+        -- Phase 8: reset_request overrides an actively-held movement button
+        release_all_buttons;
+        btnr <= '1'; btnc <= '1';
+        fresh_reset;
+        wait for c_FIRST_MOVE_WAIT + c_EPS;
+        check_pos(c_START_X, c_START_Y, "reset_request holds position despite BTNR held (early)");
+        wait for c_MOVE_TICK_PERIOD * 3;
+        check_pos(c_START_X, c_START_Y, "reset_request still holds position (later)");
+
+        report "PASS: sprite_controller verified - initial position, 1px/tick movement in all 4 directions, boundary clamping, opposite-direction cancellation, diagonal movement, and reset_request override"
             severity note;
 
+        sim_done <= true;
         wait;
-    end process check;
+    end process stimulus;
 
 end architecture sim;

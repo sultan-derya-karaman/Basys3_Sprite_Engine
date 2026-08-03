@@ -5,7 +5,7 @@
 ## port names exactly. Source: Digilent Basys3 master XDC.
 
 ## ------------------------------------------------------------------------
-## Checkpoint 0 + 1 + 2 - active pins
+## Checkpoint 0 + 1 + 2 + 7 - active pins
 ## ------------------------------------------------------------------------
 
 # Basys3 configuration bank 0 is powered at 3.3V - without these, write_bitstream
@@ -20,9 +20,25 @@ set_property PACKAGE_PIN W5 [get_ports CLK100MHZ]
 
 # Reset button (BTNC) - async input feeding a 2-FF synchronizer in basys3_top,
 # so its arrival time relative to the clock is irrelevant; exclude it from STA.
+# Also feeds sprite reset_request via pixel_generator/sprite_controller.
 set_property PACKAGE_PIN U18 [get_ports BTNC]
     set_property IOSTANDARD LVCMOS33 [get_ports BTNC]
     set_false_path -from [get_ports BTNC]
+
+# Movement buttons (Checkpoint 7) - async inputs feeding input_controller's own
+# 2-FF synchronizers; same false-path reasoning as BTNC.
+set_property PACKAGE_PIN T18 [get_ports BTNU]
+    set_property IOSTANDARD LVCMOS33 [get_ports BTNU]
+    set_false_path -from [get_ports BTNU]
+set_property PACKAGE_PIN U17 [get_ports BTND]
+    set_property IOSTANDARD LVCMOS33 [get_ports BTND]
+    set_false_path -from [get_ports BTND]
+set_property PACKAGE_PIN W19 [get_ports BTNL]
+    set_property IOSTANDARD LVCMOS33 [get_ports BTNL]
+    set_false_path -from [get_ports BTNL]
+set_property PACKAGE_PIN T17 [get_ports BTNR]
+    set_property IOSTANDARD LVCMOS33 [get_ports BTNR]
+    set_false_path -from [get_ports BTNR]
 
 # Heartbeat LED (LED0)
 set_property PACKAGE_PIN U16 [get_ports led_heartbeat]
@@ -129,14 +145,4 @@ set_property PACKAGE_PIN D17 [get_ports {vgaGreen[3]}]
     #set_property IOSTANDARD LVCMOS33 [get_ports {LED[14]}]
 #set_property PACKAGE_PIN L1 [get_ports {LED[15]}]
     #set_property IOSTANDARD LVCMOS33 [get_ports {LED[15]}]
-
-# Other buttons
-#set_property PACKAGE_PIN T18 [get_ports BTNU]
-    #set_property IOSTANDARD LVCMOS33 [get_ports BTNU]
-#set_property PACKAGE_PIN W19 [get_ports BTNL]
-    #set_property IOSTANDARD LVCMOS33 [get_ports BTNL]
-#set_property PACKAGE_PIN T17 [get_ports BTNR]
-    #set_property IOSTANDARD LVCMOS33 [get_ports BTNR]
-#set_property PACKAGE_PIN U17 [get_ports BTND]
-    #set_property IOSTANDARD LVCMOS33 [get_ports BTND]
 

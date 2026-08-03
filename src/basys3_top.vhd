@@ -1,9 +1,12 @@
 --------------------------------------------------------------------------------
 -- basys3_top
 --
--- Checkpoint 0 smoke test: a ~1 Hz heartbeat on LED0. This entity is the only
--- place in the design allowed to know about physical Basys3 pins; all real
--- logic lives in board-agnostic modules under src/ and is instantiated here.
+-- This entity is the only place in the design allowed to know about
+-- physical Basys3 pins; all real logic lives in board-agnostic modules
+-- under src/ and is instantiated here. BTNC doubles as both the board-wide
+-- reset (via the synchronizer below) and, forwarded through
+-- pixel_generator, the sprite's reset_request - harmless overlap, since a
+-- full system reset already puts the sprite back at its start position.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -19,7 +22,11 @@ entity basys3_top is
     );
     port (
         CLK100MHZ     : in  std_logic;
-        BTNC          : in  std_logic;   -- reset button, active-high
+        BTNC          : in  std_logic;   -- reset button, active-high; also feeds sprite reset_request
+        BTNU          : in  std_logic;   -- sprite move up
+        BTND          : in  std_logic;   -- sprite move down
+        BTNL          : in  std_logic;   -- sprite move left
+        BTNR          : in  std_logic;   -- sprite move right
         led_heartbeat : out std_logic;   -- LED0
         Hsync         : out std_logic;
         Vsync         : out std_logic;
@@ -116,6 +123,13 @@ begin
             pixel_x_i  => pixel_x,
             pixel_y_i  => pixel_y,
             video_on_i => video_on,
+            clk_i      => CLK100MHZ,
+            rst_i      => rst,
+            btnu_i     => BTNU,
+            btnd_i     => BTND,
+            btnl_i     => BTNL,
+            btnr_i     => BTNR,
+            btnc_i     => BTNC,
             red_o      => vgaRed,
             green_o    => vgaGreen,
             blue_o     => vgaBlue

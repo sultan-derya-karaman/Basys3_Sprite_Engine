@@ -1,13 +1,29 @@
 --------------------------------------------------------------------------------
 -- pixel_generator
 --
--- Decides the RGB color for the current pixel. Knows nothing about VGA
--- timing - only pixel_x_i, pixel_y_i, and video_on_i. Internally wires
--- sprite_controller (decides where the sprite is and whether it's enabled)
--- into sprite_renderer (decides what color results). Keeping this module as
--- the stable interface basys3_top talks to means everything behind it -
--- how many sprites, how they move, what controls them - can change without
--- touching basys3_top's wiring shape.
+-- Decides the RGB color for the current pixel, from pixel_x_i/pixel_y_i/
+-- video_on_i. Internally wires sprite_controller (decides where the sprite
+-- is and whether it's enabled) into sprite_renderer (decides what color
+-- results). Keeping this module as the stable interface basys3_top talks
+-- to means everything behind it - how many sprites, how they move, what
+-- controls them - can change without touching basys3_top's wiring shape.
+--
+-- clk_i/rst_i/btnu_i..btnc_i are passed straight through to
+-- sprite_controller (this module adds no logic of its own on them) - the
+-- real clock/reset/button connection lives at the basys3_top level; this
+-- is just a pass-through link in that chain. Note: clk_i is the system
+-- clock (100 MHz), not the pixel clock that drives pixel_x_i/pixel_y_i/
+-- video_on_i - sprite_controller's movement/debounce timing generics are
+-- calibrated for 100 MHz. sprite_x/sprite_y therefore cross from the
+-- 100 MHz domain into the pixel-clock domain as plain combinational
+-- signals into sprite_renderer (no registers on that path to go
+-- metastable); since position changes far slower than a frame, the only
+-- practical effect is a very occasional single-frame tear if a move lands
+-- mid-frame - accepted for now, revisit if it's ever visible on hardware.
+--
+-- clk_i/rst_i/btnu_i..btnc_i default to '0' so pixel_generator_tb.vhd
+-- (which only exercises rendering, not movement) doesn't need updating -
+-- same reasoning as sprite_controller's defaults.
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -24,6 +40,13 @@ entity pixel_generator is
         pixel_x_i  : in  unsigned(9 downto 0);
         pixel_y_i  : in  unsigned(9 downto 0);
         video_on_i : in  std_logic;
+        clk_i      : in  std_logic := '0';   -- system clock (100 MHz), drives sprite_controller only
+        rst_i      : in  std_logic := '0';   -- synchronous, active-high, clk_i domain
+        btnu_i     : in  std_logic := '0';
+        btnd_i     : in  std_logic := '0';
+        btnl_i     : in  std_logic := '0';
+        btnr_i     : in  std_logic := '0';
+        btnc_i     : in  std_logic := '0';
         red_o      : out std_logic_vector(3 downto 0);
         green_o    : out std_logic_vector(3 downto 0);
         blue_o     : out std_logic_vector(3 downto 0)
@@ -45,6 +68,13 @@ begin
             g_SPRITE_SIZE => g_SPRITE_SIZE
         )
         port map (
+            clk_i         => clk_i,
+            rst_i         => rst_i,
+            btnu_i        => btnu_i,
+            btnd_i        => btnd_i,
+            btnl_i        => btnl_i,
+            btnr_i        => btnr_i,
+            btnc_i        => btnc_i,
             sprite_x      => sprite_x,
             sprite_y      => sprite_y,
             sprite_enable => sprite_enable

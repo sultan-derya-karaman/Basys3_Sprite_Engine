@@ -1,12 +1,21 @@
 --------------------------------------------------------------------------------
 -- sprite_controller
 --
--- Owns the sprite's position and enable state. For now, position is static
--- (centered on screen) and sprite_enable is always '1' - no movement,
--- buttons, animation, collision, or multiple sprites yet. This is the
--- module future checkpoints will extend to react to buttons/timers; nothing
--- downstream needs to change when they do, since sprite_x/sprite_y/
--- sprite_enable is already the interface sprite_renderer consumes.
+-- Owns the sprite's position and enable state. Since Checkpoint 7, position
+-- moves 1 pixel per move_tick in the held direction(s), driven by
+-- input_controller (instantiated here), clamped to stay fully inside the
+-- visible screen, with simultaneous opposite directions cancelling out and
+-- reset_request/rst_i snapping back to the centered start position.
+--
+-- clk_i/rst_i/btnu_i/btnd_i/btnl_i/btnr_i/btnc_i each carry a default value
+-- (originally added so pixel_generator.vhd's Checkpoint 7 instantiation,
+-- which didn't mention them, kept elaborating unchanged). Since the
+-- architecture update approved after Checkpoint 7, pixel_generator.vhd and
+-- basys3_top.vhd now explicitly connect all of these to the real 100 MHz
+-- system clock, the synchronized system reset, and the physical Basys3
+-- buttons - the defaults are no longer exercised in the real hierarchy,
+-- but are harmless to keep (e.g. for a testbench that doesn't need to
+-- drive every port explicitly).
 --------------------------------------------------------------------------------
 
 library ieee;
@@ -15,11 +24,21 @@ use ieee.numeric_std.all;
 
 entity sprite_controller is
     generic (
-        g_H_VISIBLE   : natural := 640;
-        g_V_VISIBLE   : natural := 480;
-        g_SPRITE_SIZE : natural := 32
+        g_H_VISIBLE           : natural  := 640;
+        g_V_VISIBLE           : natural  := 480;
+        g_SPRITE_SIZE         : natural  := 32;
+        g_MOVE_TICK_DIV       : positive := 1_000_000;  -- ~10 ms @ 100 MHz per pixel of movement
+        g_DEBOUNCE_TICK_DIV   : positive := 100_000;    -- forwarded to input_controller
+        g_DEBOUNCE_STABLE_CNT : positive := 3           -- forwarded to input_controller
     );
     port (
+        clk_i         : in  std_logic := '0';
+        rst_i         : in  std_logic := '0';   -- synchronous, active-high
+        btnu_i        : in  std_logic := '0';
+        btnd_i        : in  std_logic := '0';
+        btnl_i        : in  std_logic := '0';
+        btnr_i        : in  std_logic := '0';
+        btnc_i        : in  std_logic := '0';
         sprite_x      : out unsigned(9 downto 0);
         sprite_y      : out unsigned(9 downto 0);
         sprite_enable : out std_logic
@@ -27,10 +46,84 @@ entity sprite_controller is
 end entity sprite_controller;
 
 architecture rtl of sprite_controller is
+
+    constant c_START_X : natural := (g_H_VISIBLE - g_SPRITE_SIZE) / 2;
+    constant c_START_Y : natural := (g_V_VISIBLE - g_SPRITE_SIZE) / 2;
+    constant c_MAX_X   : natural := g_H_VISIBLE - g_SPRITE_SIZE;  -- rightmost legal sprite_x
+    constant c_MAX_Y   : natural := g_V_VISIBLE - g_SPRITE_SIZE;  -- bottommost legal sprite_y
+
+    signal move_up, move_down, move_left, move_right, reset_request : std_logic;
+    signal move_tick : std_logic;
+
+    signal pos_x : unsigned(9 downto 0) := to_unsigned(c_START_X, 10);
+    signal pos_y : unsigned(9 downto 0) := to_unsigned(c_START_Y, 10);
+
 begin
 
-    sprite_x      <= to_unsigned((g_H_VISIBLE - g_SPRITE_SIZE) / 2, sprite_x'length);
-    sprite_y      <= to_unsigned((g_V_VISIBLE - g_SPRITE_SIZE) / 2, sprite_y'length);
+    u_input_controller : entity work.input_controller
+        generic map (
+            g_DEBOUNCE_TICK_DIV   => g_DEBOUNCE_TICK_DIV,
+            g_DEBOUNCE_STABLE_CNT => g_DEBOUNCE_STABLE_CNT
+        )
+        port map (
+            clk_i         => clk_i,
+            rst_i         => rst_i,
+            btnu_i        => btnu_i,
+            btnd_i        => btnd_i,
+            btnl_i        => btnl_i,
+            btnr_i        => btnr_i,
+            btnc_i        => btnc_i,
+            move_up       => move_up,
+            move_down     => move_down,
+            move_left     => move_left,
+            move_right    => move_right,
+            reset_request => reset_request
+        );
+
+    u_move_tick_gen : entity work.clock_divider
+        generic map (
+            g_DIV_COUNT => g_MOVE_TICK_DIV
+        )
+        port map (
+            clk_i  => clk_i,
+            rst_i  => rst_i,
+            tick_o => move_tick
+        );
+
+    process (clk_i)
+    begin
+        if rising_edge(clk_i) then
+            if rst_i = '1' or reset_request = '1' then
+                pos_x <= to_unsigned(c_START_X, pos_x'length);
+                pos_y <= to_unsigned(c_START_Y, pos_y'length);
+            elsif move_tick = '1' then
+                -- horizontal: simultaneous left+right cancels (neither branch fires)
+                if move_left = '1' and move_right = '0' then
+                    if pos_x > 0 then
+                        pos_x <= pos_x - 1;
+                    end if;
+                elsif move_right = '1' and move_left = '0' then
+                    if pos_x < c_MAX_X then
+                        pos_x <= pos_x + 1;
+                    end if;
+                end if;
+
+                -- vertical: simultaneous up+down cancels (neither branch fires)
+                if move_up = '1' and move_down = '0' then
+                    if pos_y > 0 then
+                        pos_y <= pos_y - 1;
+                    end if;
+                elsif move_down = '1' and move_up = '0' then
+                    if pos_y < c_MAX_Y then
+                        pos_y <= pos_y + 1;
+                    end if;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    sprite_x      <= pos_x;
+    sprite_y      <= pos_y;
     sprite_enable <= '1';
 
 end architecture rtl;
